@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System design animation styles</title>
+<meta name="claude:search" content="An interactive comparison of three ways to animate a system architecture: live traffic on a map, a time trail, and a system that grows in steps. Each has a running demo with pause, rewind, a traffic slider and a server you can slow down or break, plus the research, books, talks and user feedback behind it. White page with grey maps and one yellow request to follow. Also known as an animated system design explainer or load balancer simulation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--paper:#ffffff;--ink:#101418;--slate:#4d5862;
+--land:#e6e7e3;--road:#ffffff;--dust:#6f7a84;
+--line:#c2c7c8;--soft:#d3d6d4;--mark:#ffd84a;--onmark:#101418;--stop:#cc2a1b}
+@supports (color:light-dark(red,red)){:root{--paper:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#f2f4f5);--slate:light-dark(#4d5862,#b0b9c1);
+--land:light-dark(#e6e7e3,#1b2026);--road:light-dark(#ffffff,#2d353d);--dust:light-dark(#6f7a84,#97a2ac);
+--line:light-dark(#c2c7c8,#46505a);--soft:light-dark(#d3d6d4,#4a545e);--stop:light-dark(#cc2a1b,#ff7a6b)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--paper);color:var(--ink);font:500 16px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin-inline:auto;padding-inline:max(16px,env(safe-area-inset-left,0px))}
+@media(min-width:700px){.in{padding-inline:32px}}
+h1,h2,h3,p,figure,ul,ol,dl,dd{margin:0}
+h1{font-size:clamp(33px,5.4vw,52px);line-height:1.05;font-weight:800;letter-spacing:-.025em;text-wrap:balance}
+h2{font-size:clamp(28px,4vw,40px);line-height:1.08;font-weight:800;letter-spacing:-.02em}
+h3{font-size:16px;line-height:1.35;font-weight:800}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:var(--dust)}a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;gap:18px 48px;padding-block:clamp(24px,3.4vw,44px) 20px}
+.top p{max-width:62ch}
+.lead{color:var(--slate);margin-top:14px;font-size:17px}
+.pick{background:var(--mark);color:var(--onmark);padding:18px 20px 20px;align-self:end}
+.pick a{font-weight:800;text-decoration-color:currentColor;white-space:nowrap}
+.pick h2{font-size:19px;letter-spacing:-.01em;margin-bottom:4px}
+.jump{display:flex;gap:22px;overflow-x:auto;padding-block:6px;border-top:2px solid var(--ink);scrollbar-width:none}
+.jump a{flex:none;font-weight:700;font-size:15px;text-decoration:none;padding-block:8px}.jump a:hover{text-decoration:underline}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+</style>
+<header class="in">
+  <div class="top">
+    <div>
+      <h1>Three animation styles for system design</h1>
+      <p class="lead">These came out best after I compared research papers, books, talks, famous products and user feedback. All demos show the same small system, so only the animation changes.</p>
+    </div>
+    <div class="pick">
+      <h2>My pick</h2>
+      <p>Live traffic as the main picture, with the Time trail right under it. Use Grow in steps to introduce the system. <a id="see" href="#pair">See the pair together</a></p>
+    </div>
+  </div>
+  <nav class="jump" aria-label="Sections">
+    <a href="#live-traffic">Live traffic</a><a href="#time-trail">Time trail</a><a href="#grow-in-steps">Grow in steps</a><a href="#rules">Rules</a><a href="#lessons">Which one when</a><a href="#sources">Sources</a>
+  </nav>
+</header>
+
+<style>
+.style{padding-top:clamp(36px,5vw,64px)}#live-traffic{padding-top:clamp(16px,2vw,26px)}
+.style>.in>p{max-width:66ch;margin-top:8px}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--slate);font-size:15px}
+.style>.in>p.key{max-width:none}
+.key span{display:inline-flex;align-items:center;gap:7px}.key svg{flex:none}
+.stage{background:var(--land);margin-top:20px;padding-block:18px 22px}
+.say{font-weight:600}
+.say{min-height:3.2em}#time-trail .say{min-height:4.8em}
+@media(min-width:620px){.say,#time-trail .say{min-height:1.6em}}
+.say b{font-weight:800;background:var(--mark);color:var(--onmark);padding:1px 6px;margin-right:4px}
+canvas[hidden]{display:none!important}
+canvas{display:block;width:100%;margin-block:8px;touch-action:manipulation}
+#map{cursor:pointer}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end}
+.ctl fieldset{border:0;padding:0;margin:0}
+.ctl legend,.ctl .lab{font-size:14px;font-weight:700;padding:0;margin-bottom:4px;display:block}
+.seg{display:inline-flex;border:2px solid var(--ink);background:var(--paper)}
+.seg label{position:relative;display:grid;place-items:center;min-height:42px;padding-inline:14px;font-weight:700;font-size:15px;cursor:pointer}
+.seg label+label{border-left:2px solid var(--ink)}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;font-size:16px}
+.seg label:has(:checked){background:var(--ink);color:var(--paper)}
+.seg label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:3px;z-index:1}
+button{font:inherit;font-weight:700;color:inherit;cursor:pointer}
+.go{min-height:46px;min-width:96px;padding-inline:20px;border:2px solid var(--ink);background:var(--ink);color:var(--paper)}
+.go.alt{background:var(--paper);color:var(--ink)}
+.go:disabled{opacity:.4;cursor:default}
+.slides{flex:1 1 100%;display:grid;gap:6px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.slide{flex:1 1 260px}
+.slide .lab{display:flex;justify-content:space-between;gap:12px}
+output{font-weight:600;color:var(--slate)}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;font-size:16px}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--ink)}
+input[type=range]::-moz-range-track{height:4px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:var(--mark);border:3px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--mark);border:3px solid var(--ink)}
+.facts{display:grid;gap:18px 40px;padding-block:22px 8px}
+.facts h3{margin-bottom:3px}
+@media(min-width:820px){.facts{grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}}
+</style>
+
+<main>
+<section class="style" id="live-traffic">
+  <div class="in">
+    <h2>Live traffic</h2>
+    <p>The system stays still, like a map. Requests travel along the roads, and one is marked yellow so you can follow it. Tap any dot to follow that one instead. Then slow down or break Server B and watch what happens.</p>
+    <p class="key">
+      <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>request going out</span>
+      <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="currentColor"/></svg>answer coming back</span>
+      <span><svg width="14" height="14" aria-hidden="true"><path d="M7 0l7 7-7 7-7-7z" fill="var(--stop)"/></svg>failed</span>
+    </p>
+  </div>
+  <div class="stage" id="pair"><div class="in">
+    <p class="say"><b>Yellow request</b> <span id="say-map">is on its way</span></p>
+    <canvas id="map" role="img" aria-label="Animated map. Requests travel from users to a load balancer, then to one of three servers, then to a database, and the answers travel back."></canvas>
+    <canvas id="duo" role="img" aria-label="The time trail of the same requests, under the map." hidden></canvas>
+    <div class="ctl">
+      <button class="go" id="play-map" type="button">Pause</button>
+      <button class="go alt" id="both" type="button">Add time trail</button>
+      <fieldset><legend>Server B</legend><div class="seg" id="b-map">
+        <label><input type="radio" name="b1" id="b1-ok" value="ok" checked>Normal</label><label><input type="radio" name="b1" id="b1-slow" value="slow">Slow</label><label><input type="radio" name="b1" id="b1-down" value="down">Down</label></div></fieldset>
+      <fieldset><legend>Speed</legend><div class="seg" id="speed">
+        <label><input type="radio" name="sp" id="sp-1" value="0.5">Half</label><label><input type="radio" name="sp" id="sp-2" value="1" checked>Normal</label><label><input type="radio" name="sp" id="sp-3" value="2">Double</label></div></fieldset>
+      <div class="slides"><div class="slide"><label class="lab" for="rate"><span>Traffic</span><output id="rate-out" for="rate">100 requests a second</output></label><input type="range" id="rate" min="20" max="220" step="10" value="100"></div>
+      <div class="slide"><label class="lab" for="rew-map"><span>Rewind</span><output id="rew-map-out" for="rew-map">now</output></label><input type="range" id="rew-map" min="-400" max="0" step="1" value="0"></div></div>
+    </div>
+  </div></div>
+  <div class="in facts">
+    <div><h3>Best for</h3><p>Load balancing, overload, failures and caching: every lesson about where requests go.</p></div>
+    <div><h3>Why it works</h3><p>Netflix built <a href="https://blog.allegro.tech/2018/04/intuition-engineering-at-allegro-with-phobos.html">Vizceral</a> to watch its real traffic as moving dots. <a href="https://pre-v1-41.kiali.io/documentation/v1.39/features/topology">Kiali</a> does the same for service meshes: denser dots mean more requests, faster dots mean quicker answers, and red diamonds are errors. People can follow only <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8049938">about three to five moving things</a> at once, so one request is marked and the others stay quiet.</p></div>
+    <div><h3>Weak spot</h3><p>It shows only this moment. When a request is slow, you can’t see which part took the time.</p></div>
+  </div>
+</section>
+
+<section class="style" id="time-trail">
+  <div class="in">
+    <h2>Time trail</h2>
+    <p>This is the same traffic as above. Now every request draws a line as it moves, so nothing disappears. Time runs from left to right. A dark bar is work, a pale bar is a server waiting for the database, and a stack of thin lines is a queue.</p>
+  </div>
+  <div class="stage"><div class="in">
+    <p class="say"><b>Yellow request</b> <span id="say-trail">is on its way</span></p>
+    <canvas id="trail" role="img" aria-label="Animated timeline. Each part of the system has a row. Every request draws a line across the rows, with bars where it is being worked on."></canvas>
+    <div class="ctl">
+      <button class="go" id="play-trail" type="button">Pause</button>
+      <fieldset><legend>Server B</legend><div class="seg" id="b-trail">
+        <label><input type="radio" name="b2" id="b2-ok" value="ok" checked>Normal</label><label><input type="radio" name="b2" id="b2-slow" value="slow">Slow</label><label><input type="radio" name="b2" id="b2-down" value="down">Down</label></div></fieldset>
+      <div class="slide"><label class="lab" for="rew-trail"><span>Rewind</span><output id="rew-trail-out" for="rew-trail">now</output></label><input type="range" id="rew-trail" min="-400" max="0" step="1" value="0"></div>
+    </div>
+  </div></div>
+  <div class="in facts">
+    <div><h3>Best for</h3><p>Slow requests, waiting time, parallel work and replication delay: every lesson about when things happen.</p></div>
+    <div><h3>Why it works</h3><p>This has the strongest proof I found for this topic. In <a href="https://homes.cs.washington.edu/~mernst/pubs/visualize-distributed-tosem2020-abstract.html">two studies with 109 students</a>, diagrams of this kind helped people answer significantly more questions about distributed systems correctly, and the effect was very large. The students worked with system logs, not with a lesson. Bret Victor <a href="https://worrydream.com/LearnableProgramming">makes the same case</a>: a single moment is like looking through a pinhole, so show the whole path.</p></div>
+    <div><h3>Weak spot</h3><p>It needs a short explanation the first time. Put it under a map, not alone.</p></div>
+  </div>
+</section>
+
+<style>
+.steps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.steps button{width:100%;min-height:44px;height:100%;text-align:start;background:none;border:0;border-top:4px solid var(--line);padding:8px 0 4px;color:var(--slate);line-height:1.25}
+.steps button[aria-current]{border-color:var(--ink);color:var(--ink)}
+.steps .done button{border-color:var(--ink)}
+.steps span{display:none}
+@media(min-width:700px){.steps span{display:inline}}
+.tale{padding-block:14px 4px;min-height:104px}
+.tale h3{font-size:21px;letter-spacing:-.01em}
+.tale p{max-width:62ch}
+</style>
+<section class="style" id="grow-in-steps">
+  <div class="in">
+    <h2>Grow in steps</h2>
+    <p>Start with one server. Each step changes one thing and shows the problem that the next step fixes. The reader decides when to go on.</p>
+  </div>
+  <div class="stage"><div class="in">
+    <ol class="steps" id="steps">
+      <li><button type="button">1 <span>One server</span></button></li><li><button type="button">2 <span>More users</span></button></li><li><button type="button">3 <span>Load balancer</span></button></li><li><button type="button">4 <span>Busy database</span></button></li><li><button type="button">5 <span>Cache</span></button></li>
+    </ol>
+    <div class="tale" aria-live="polite"><h3 id="tale-h">One server</h3><p id="tale-p">A few users. One server answers them all and asks the database when it needs data.</p></div>
+    <canvas id="grow" role="img" aria-label="Animated map that grows step by step, from one server to a load balancer, three servers and a cache."></canvas>
+    <div class="ctl">
+      <button class="go alt" id="back" type="button" disabled>Back</button><button class="go" id="next" type="button">Next step</button><button class="go alt" id="play-grow" type="button">Pause</button>
+    </div>
+  </div></div>
+  <div class="in facts">
+    <div><h3>Best for</h3><p>Scaling stories, and the first time someone meets a system.</p></div>
+    <div><h3>Why it works</h3><p>A <a href="https://doi.org/10.1007/s10648-018-9456-4">review of 56 studies</a> found that people learn better from short parts that they start themselves than from one long run. <a href="https://par.nsf.gov/servlets/purl/10172013">Staged changes</a>, one group at a time, can also help viewers see what changed. The official Raft site says that a guided animation may be a <a href="https://raft.github.io/">“gentler starting point”</a> than its own open simulator.</p></div>
+    <div><h3>Weak spot</h3><p>The author picks the story, so there is less to explore. Follow it with Live traffic.</p></div>
+  </div>
+</section>
+
+<style>
+.rules{display:grid;gap:28px 56px;padding-block:clamp(36px,6vw,72px) 0}
+.rules h2{grid-column:1/-1}
+.gain h3{font-size:19px;margin-bottom:2px}
+.gain>p{color:var(--slate);font-size:15px}
+.bar{display:grid;gap:3px;margin-top:16px}
+.bar b{font-weight:700}
+.bar div{display:flex;align-items:center;gap:10px}
+.bar i{display:block;height:26px;background:var(--dust);border-radius:0 4px 4px 0}
+.bar.top1 i{background:var(--ink)}
+.bar strong{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.rules ul{list-style:none;padding:0;display:grid;gap:18px 40px}
+@media(min-width:900px){.rules{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}.rules ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="in rules" id="rules">
+  <h2>Rules that help in every style</h2>
+  <div class="gain">
+    <h3>Animate the change, not the decoration</h3>
+    <p>How much more people learned from animation than from still pictures. The unit is effect size: 0.2 is small, 0.5 is medium.</p>
+    <div class="bar top1"><b>A complex change is the lesson</b><div><i style="width:80%"></i><strong>0.65</strong></div></div>
+    <div class="bar"><b>A simple change is the lesson</b><div><i style="width:41.8%"></i><strong>0.34</strong></div></div>
+    <div class="bar"><b>The change is not the lesson</b><div><i style="width:4.9%"></i><strong>0.04</strong></div></div>
+    <p style="margin-top:14px">Source: <a href="https://link.springer.com/article/10.1007/s11251-021-09541-w">Ploetzner, Berney and Bétrancourt</a>. Over all studies together, animation helps <a href="https://archive-ouverte.unige.ch/unige:92234">only a little (0.23)</a>.</p>
+  </div>
+  <ul>
+    <li><h3>Let people pause, rewind and set the speed</h3><p>Users told the maker of a famous Raft animation that it <a href="https://changelog.com/gotime/15">moved too slowly</a>, and he found that no single speed suits everyone. In one study, learners who had a pause button did better on hard questions, <a href="https://link.springer.com/article/10.1007/s10648-010-9135-6">even though most never used it</a>.</p></li>
+    <li><h3>Let people break something</h3><p>A review of <a href="https://doi.org/10.1006/jvlc.2002.0237">24 experiments</a> with algorithm animations found that what learners do with them matters more than what they show.</p></li>
+    <li><h3>Show things filling up</h3><p>In <a href="https://donellameadows.org/systems-thinking-resources/">Thinking in Systems</a>, Donella Meadows explains systems with a bathtub: the level rises when more flows in than out. <a href="https://archives.albany.edu/description/catalog/ua435aspace_f74a1bd6982aa1bbc893fa654aa2dfe4">Many people misjudge this</a>, so draw the queue itself.</p></li>
+    <li><h3>Keep every dot the same length</h3><p>In a test of moving particles, different lengths made speeds <a href="https://hugoromat.github.io/AnimatedParticles">harder to compare</a>. Colour and width did not, so use those to carry meaning.</p></li>
+    <li><h3>Start and stop gently</h3><p>Disney’s <a href="https://ixdf.org/literature/article/ui-animation-how-to-apply-disney-s-12-principles-of-animation-to-ui-design">The Illusion of Life</a> gave animators their basic rules, and Chang and Ungar <a href="https://bibliography.selflanguage.org/_static/animation.pdf">brought them to interfaces</a>. New parts should move fastest in the middle and settle softly.</p></li>
+    <li><h3>Test in Safari and Firefox</h3><p>Readers on Hacker News praised PlanetScale’s interactive article, but some of them <a href="https://news.ycombinator.com/item?id=43355031">saw no animation at all</a> in those browsers.</p></li>
+  </ul>
+</section>
+
+<style>
+.two{display:grid;gap:40px 56px;padding-block:clamp(40px,6vw,76px) 0}
+.two h2{margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{text-align:start;padding:11px 10px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{border-bottom:2px solid var(--ink);font-weight:800;line-height:1.25}
+tbody th{font-weight:600}
+td{color:var(--slate)}
+td b{background:var(--mark);color:var(--onmark);font-weight:800;padding:1px 7px;margin-left:-7px}
+@media(max-width:600px){table{font-size:14px}}
+.avoid{display:grid;gap:16px;align-content:start}
+.avoid h2{margin-bottom:0}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
+</style>
+<section class="in two" id="lessons">
+  <div>
+    <h2>Which style for which lesson</h2>
+    <table>
+      <thead><tr><th>Lesson</th><th>Live traffic</th><th>Time trail</th><th>Grow in steps</th></tr></thead>
+      <tbody>
+        <tr><th>Meet the whole system</th><td>Good</td><td>No</td><td><b>Best</b></td></tr>
+        <tr><th>Load balancing</th><td><b>Best</b></td><td>Good</td><td>Good</td></tr>
+        <tr><th>A server is slow or down</th><td><b>Best</b></td><td>Good</td><td>No</td></tr>
+        <tr><th>Queues and overload</th><td><b>Best</b></td><td>Good</td><td>Good</td></tr>
+        <tr><th>Why is this request slow?</th><td>No</td><td><b>Best</b></td><td>No</td></tr>
+        <tr><th>Parallel work, replication</th><td>Good</td><td><b>Best</b></td><td>No</td></tr>
+        <tr><th>Scaling from one server</th><td>Good</td><td>No</td><td><b>Best</b></td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;color:var(--slate);font-size:15px">This table and the order of the styles are my own judgement. I found no study that compares the three with each other.</p>
+  </div>
+  <div class="avoid">
+    <h2>What I would avoid</h2>
+    <div><h3>3D or isometric scenes</h3><p>A <a href="https://cs.ubc.ca/~tmm/courses/old533/slides/anim.sancho.pdf">visualization lecture</a> on this research sums it up: 3D does not improve speed, accuracy or memory.</p></div>
+    <div><h3>Looping GIFs and videos</h3><p>Nobody can pause, rewind or change them. Sam Rose’s <a href="https://samwho.dev/load-balancing/">Load Balancing</a> article spent more than a day on the Hacker News front page. For his next one, he <a href="https://www.patreon.com/samwho/posts/hello-world-83948030">replaced endless loops with a timeline</a> that readers can move back and forth.</p></div>
+    <div><h3>Boxes that bounce and glow</h3><p>If the parts move too, the requests no longer stand out.</p></div>
+  </div>
+</section>
+
+<style>
+.build{margin-top:clamp(40px,6vw,76px);background:var(--land);padding-block:clamp(28px,4vw,48px)}
+.build p{max-width:68ch;margin-top:8px}
+.src{padding-block:clamp(36px,5vw,64px) 64px}
+.src h2{margin-bottom:18px}
+.src div{display:grid;gap:26px 40px}
+.src ul{list-style:none;padding:0;font-size:15px;line-height:1.45}
+.src li{margin-top:9px}
+.src li:first-child{margin-top:5px}
+@media(min-width:700px){.src div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1050px){.src div{grid-template-columns:1.35fr 1fr 1fr}}
+</style>
+<section class="build"><div class="in">
+  <h2>How to build it: one log, many drawings</h2>
+  <p>All demos here share one small simulation. It draws nothing. It only writes a log: which request was where, from when to when. Each style is a different drawing of that log. That is why you can rewind, and why you can add a new style later without touching the logic.</p>
+  <p>The times are invented, and the demos run about 40 times slower than real life.</p>
+</div></section>
+
+<section class="in src" id="sources">
+  <h2>Sources</h2>
+  <div>
+    <section><h3>Research papers</h3><ul>
+      <li><a href="https://hci.stanford.edu/courses/cs448b/papers/Tversky_AnimationFacilitate_IJHCS02.pdf">Animation: can it facilitate?</a> Tversky, Morrison and Bétrancourt, 2002</li>
+      <li><a href="https://homes.cs.washington.edu/~mernst/pubs/visualize-distributed-tosem2020-abstract.html">Visualizing distributed system executions</a>. Beschastnikh and others, 2020</li>
+      <li><a href="https://doi.org/10.1006/jvlc.2002.0237">A meta-study of algorithm visualization effectiveness</a>. Hundhausen, Douglas and Stasko, 2002</li>
+      <li><a href="https://archive-ouverte.unige.ch/unige:92234">Does animation enhance learning?</a> Berney and Bétrancourt, 2016</li>
+      <li><a href="https://doi.org/10.1007/s10648-018-9456-4">A meta-analysis of the segmenting effect</a>. Rey and others, 2019</li>
+      <li><a href="https://idl.uw.edu/papers/animated-transitions">Animated transitions in statistical data graphics</a>. Heer and Robertson, 2007</li>
+      <li><a href="https://hal.archives-ouvertes.fr/hal-01726358">Animated edge textures in node-link diagrams</a>. Romat and others, 2018</li>
+      <li><a href="https://visualcognition.psych.northwestern.edu/publications/AlvarezTracking2007.pdf">How many objects can you track?</a> Alvarez and Franconeri, 2007</li>
+    </ul></section>
+    <section><h3>Books</h3><ul>
+      <li><a href="https://donellameadows.org/systems-thinking-resources/">Thinking in Systems</a>. Donella Meadows, 2008</li>
+      <li><a href="https://ixdf.org/literature/article/ui-animation-how-to-apply-disney-s-12-principles-of-animation-to-ui-design">The Illusion of Life: Disney Animation</a>. Frank Thomas and Ollie Johnston, 1981</li>
+    </ul>
+    <h3 style="margin-top:26px">Talks, lectures and essays</h3><ul>
+      <li><a href="https://www.infoq.com/presentations/netflix-vizceral-intuition-engineering">Intuition Engineering</a>. Casey Rosenthal, Netflix</li>
+      <li><a href="https://worrydream.com/LearnableProgramming">Learnable Programming</a>. Bret Victor, 2012</li>
+      <li><a href="https://cs.ubc.ca/~tmm/courses/old533/slides/anim.sancho.pdf">Animation in visualization</a>. University of British Columbia course</li>
+    </ul></section>
+    <section><h3>Official cases</h3><ul>
+      <li><a href="https://github.com/Netflix/vizceral">Vizceral</a>, Netflix</li>
+      <li><a href="https://pre-v1-41.kiali.io/documentation/v1.39/features/topology">Kiali traffic animation</a>, for the Istio service mesh</li>
+      <li><a href="https://raft.github.io/">Raft</a>, with a simulator and a link to the guided version</li>
+    </ul>
+    <h3 style="margin-top:26px">User feedback</h3><ul>
+      <li><a href="https://changelog.com/gotime/15">Go Time 15</a>: Ben Johnson on The Secret Lives of Data</li>
+      <li><a href="https://www.patreon.com/samwho/posts/hello-world-83948030">Sam Rose</a> on making Load Balancing</li>
+      <li><a href="https://news.ycombinator.com/item?id=43355031">Hacker News</a> on PlanetScale’s IO devices and latency</li>
+    </ul></section>
+  </div>
+</section>
+</main>
+<span id="probe" hidden></span>
+
+<script>
+{
+/* ---------- 1. The simulation. It writes a log and draws nothing. Times are in ms. ---------- */
+const HOP = 14, WORK = 18, SLOTS = 4, LINE = 6, KEEP = 900;
+const last = a => a[a.length - 1];
+class Sim {
+  constructor(cfg) {
+    Object.assign(this, { now: 0, ev: [], reqs: [], n: 0, seed: 11, tok: 0, rate: .1, on: [0, 1, 2], balancer: true, cache: 0,
+      dbSlots: 6, dbWork: 16, dbHop: HOP, follow: true, hero: null, turn: 0, picks: [] }, cfg);
+    this.state = ['ok', 'ok', 'ok']; this.seen = [true, true, true]; this.stamp = [0, 0, 0];
+    this.states = [0, 1, 2].map(() => [{ t: -1, v: 'ok' }]); this.sight = [0, 1, 2].map(() => [{ t: -1, v: true }]);
+    this.srv = [0, 1, 2].map(() => ({ slot: Array(SLOTS).fill(null), line: [] }));
+    this.db = { slot: Array(this.dbSlots).fill(null), line: [] };
+    this.plan();
+  }
+  rnd() { let t = this.seed += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  at(t, fn) { let i = this.ev.length; while (i && this.ev[i - 1].t > t) i--; this.ev.splice(i, 0, { t, fn }); }
+  run(to) {
+    while (this.ev.length && this.ev[0].t <= to) { const e = this.ev.shift(); this.now = e.t; e.fn(); }
+    this.now = to;
+    while (this.reqs.length && this.reqs[0].end !== null && this.reqs[0].end < to - KEEP) for (const g of this.reqs.shift().segs) g.ahead = null;
+    if (this.picks.length > 400) this.picks.splice(0, 200);
+  }
+  plan() {
+    const tok = ++this.tok;
+    this.at(this.now + (.55 + .9 * this.rnd()) / this.rate, () => { if (tok === this.tok) { this.spawn(); this.plan(); } });
+  }
+  traffic(rate) { this.rate = rate; this.plan(); }
+  /* log one stretch of a request's life; the stretch before it ends here */
+  log(r, g) { const p = last(r.segs); if (p && p.t1 > this.now) p.t1 = this.now; g.t0 = this.now; g.t1 = this.now + g.d; r.segs.push(g); return g; }
+  later(r, d, fn) { const life = r.life; this.at(this.now + d, () => { if (r.life === life) fn(); }); }
+  go(r, a, b, d, full, next, back) { this.log(r, { k: 'go', a, b, d, full, back }); this.later(r, d, next); }
+  work(r, at, slot, d, full, next) { this.log(r, { k: 'work', at, slot, d, full }); this.later(r, d, next); }
+  wait(r, at, line) { this.log(r, { k: 'wait', at, d: Infinity, full: false, ahead: line.map(o => last(o.segs)) }); line.push(r); }
+  mark(r) { if (this.hero && this.hero.end === null) this.hero.hero = false; this.hero = r; r.hero = true; }
+  spawn() {
+    const r = { id: ++this.n, t0: this.now, end: null, fail: null, why: '', srv: 1, slot: -1, dslot: -1, life: 0, segs: [], hold: null, hero: false };
+    this.reqs.push(r);
+    if (this.follow && (!this.hero || this.hero.end !== null && this.now - this.hero.end > 14)) this.mark(r);
+    if (this.balancer) this.go(r, 'u', 'lb', HOP, false, () => this.pick(r));
+    else this.go(r, 'u', 's1', HOP * 1.6, false, () => this.arrive(r));
+  }
+  pick(r) {
+    const on = this.on; let k = this.turn;
+    for (let i = 0; i < on.length; i++) { k = (k + 1) % on.length; if (this.seen[on[k]]) break; }
+    this.turn = k; r.srv = on[k]; this.picks.push({ t: this.now, v: r.srv });
+    this.go(r, 'lb', 's' + r.srv, HOP, false, () => this.arrive(r));
+  }
+  arrive(r) {
+    const s = this.srv[r.srv], free = s.slot.indexOf(null);
+    if (this.state[r.srv] === 'down') this.refuse(r, 'down', 0);
+    else if (free >= 0 && !s.line.length) this.serve(r, free);
+    else if (s.line.length >= LINE) this.refuse(r, 'full', LINE);
+    else this.wait(r, 's' + r.srv, s.line);
+  }
+  effort(i) { return WORK * (this.state[i] === 'slow' ? 5 : 1) * (.8 + .4 * this.rnd()); }
+  serve(r, i) {
+    this.srv[r.srv].slot[i] = r; r.slot = i; r.hold = { srv: r.srv, slot: i, t0: this.now, t1: Infinity };
+    this.work(r, 's' + r.srv, i, this.effort(r.srv), false, () => this.ask(r));
+  }
+  ask(r) {
+    const s = 's' + r.srv;
+    if (!this.cache) return this.go(r, s, 'db', this.dbHop, false, () => this.query(r));
+    this.go(r, s, 'c', HOP, false, () => { const hit = this.rnd() < this.cache;
+      this.work(r, 'c', 0, 3, hit, () => hit ? this.go(r, 'c', s, HOP, true, () => this.finish(r)) : this.go(r, 'c', 'db', HOP, false, () => this.query(r))); });
+  }
+  query(r) { const d = this.db, i = d.slot.indexOf(null); if (i >= 0 && !d.line.length) this.read(r, i); else this.wait(r, 'db', d.line); }
+  read(r, i) {
+    this.db.slot[i] = r; r.dslot = i;
+    this.work(r, 'db', i, this.dbWork * (.85 + .3 * this.rnd()), false, () => {
+      this.leaveDb(r); const s = 's' + r.srv, done = () => this.finish(r);
+      if (this.cache) this.go(r, 'db', 'c', HOP, true, () => this.go(r, 'c', s, HOP, true, done)); else this.go(r, 'db', s, this.dbHop, true, done);
+    });
+  }
+  leaveDb(r) { const d = this.db, i = r.dslot; d.slot[i] = null; r.dslot = -1; const n = d.line.shift(); if (n) this.read(n, i); }
+  finish(r) {
+    this.work(r, 's' + r.srv, r.slot, this.effort(r.srv), true, () => {
+      const s = this.srv[r.srv]; s.slot[r.slot] = null; r.hold.t1 = this.now; this.home(r);
+      const n = s.line.shift(); if (n) this.serve(n, r.slot);
+    });
+  }
+  home(r, back) {
+    const s = 's' + r.srv, end = () => { r.end = this.now; };
+    if (this.balancer) this.go(r, s, 'lb', HOP, true, () => this.go(r, 'lb', 'u', HOP, true, end), back); else this.go(r, s, 'u', HOP * 1.6, true, end, back);
+  }
+  refuse(r, why, back) { r.fail = this.now; r.why = why; this.home(r, back); }
+  set(i, v) {
+    if (this.state[i] === v) return;
+    const stamp = ++this.stamp[i], see = ok => () => { if (stamp === this.stamp[i]) { this.seen[i] = ok; this.sight[i].push({ t: this.now, v: ok }); } };
+    this.state[i] = v; this.states[i].push({ t: this.now, v });
+    if (v !== 'down') { if (!this.seen[i]) this.at(this.now + 30, see(true)); return; }
+    const s = this.srv[i], hit = [...s.slot.filter(Boolean), ...s.line]; s.slot.fill(null); s.line = [];
+    for (const r of hit) { r.life++; if (r.hold) r.hold.t1 = this.now; if (r.dslot >= 0) this.leaveDb(r); const q = this.db.line.indexOf(r); if (q >= 0) this.db.line.splice(q, 1); this.refuse(r, 'down', 0); }
+    this.at(this.now + 60, see(false));
+  }
+}
+/* ---------- end of the simulation ---------- */
+
+/* ---------- 2. Shared drawing helpers ---------- */
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const ez = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), mix = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+const then = (log, t) => { let v = log[0].v; for (const e of log) { if (e.t > t) break; v = e.v; } return v; };
+const font = (px, w) => `${w} ${px}px Manrope, system-ui, sans-serif`, DARK = '#101418', OFF = 4.5, GAP = 12, NOSE = 10, NAMES = ['Server A', 'Server B', 'Server C'];
+let C = {};
+function colors() { const p = $('probe'); C = {}; for (const k of ['paper', 'ink', 'slate', 'land', 'road', 'dust', 'line', 'soft', 'mark', 'stop']) { p.style.color = `var(--${k})`; C[k] = getComputedStyle(p).color; } }
+
+function dot(x, p, look, hero) {
+  if (hero) { x.fillStyle = C.mark; x.beginPath(); x.arc(p.x, p.y, 12.5, 0, 7); x.fill(); }
+  const ink = hero ? DARK : C.dust;
+  if (look === 'fail') { const s = hero ? 7.5 : 6.5; x.fillStyle = hero ? '#cc2a1b' : C.stop; x.beginPath(); x.moveTo(p.x, p.y - s); x.lineTo(p.x + s, p.y); x.lineTo(p.x, p.y + s); x.lineTo(p.x - s, p.y); x.fill(); return; }
+  x.beginPath(); x.arc(p.x, p.y, hero ? 5.5 : 4, 0, 7); x.lineWidth = hero ? 2.5 : 2; x.strokeStyle = ink; x.fillStyle = look === 'full' ? ink : hero ? '#fff' : C.road; x.fill(); x.stroke();
+}
+function pill(x, px, py, text, w) {
+  x.font = font(13, 700); const tw = x.measureText(text).width + 12; px = Math.max(tw / 2 + 1, Math.min(w - tw / 2 - 1, px));
+  x.fillStyle = C.mark; x.beginPath(); x.roundRect(px - tw / 2, py - 10, tw, 20, 4); x.fill(); x.fillStyle = DARK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, px, py + 1);
+}
+
+/* ---------- 3. The map: where every request is at time t ---------- */
+function mapFor(w, grow) {
+  const wide = w >= (grow ? 860 : 640), h = wide ? 372 : grow ? 672 : 616, N = wide ? h - 28 : w, n = {}, e = {};
+  const P = (m, c) => wide ? { x: m, y: c } : { x: c, y: m };
+  const put = (id, m, c, hw, hh) => { n[id] = { ...P(m, c), m, c, hw, hh, hm: wide ? hw : hh }; };
+  const m = wide ? (grow ? [46, w * .235, w * .49, w * .735, w - 50] : [46, w * .255, w * .58, 0, w - 50]) : grow ? [34, 140, 336, 474, 614] : [34, 144, 340, 0, 558];
+  const mid = N / 2, sw = wide ? 58 : Math.min(58, w / 7);
+  put('u', m[0], mid, 24, 24); put('lb', m[1], mid, 30, 30); put('db', m[4], mid, 34, 36); if (grow) put('c', m[3], mid, 32, 28);
+  [.17, .5, .83].forEach((f, i) => put('s' + i, m[2], N * f, sw, 28));
+  const join = (a, b, out, stub) => {
+    const A = n[a], B = n[b], m0 = A.m + A.hm, m3 = B.m - B.hm, m2 = Math.max(m0 + 10, m3 - stub), k = (m2 - m0) / 2, p = [];
+    for (let i = 0; i <= 20; i++) { const t = i / 20, u = 1 - t; p.push(P(u * u * u * m0 + 3 * u * u * t * (m0 + k) + 3 * u * t * t * (m2 - k) + t * t * t * m2, (u * u * u + 3 * u * u * t) * (A.c + out) + (3 * u * t * t + t * t * t) * B.c)); }
+    p.push(P(m3, B.c)); p[0].d = 0; for (let i = 1; i < p.length; i++) p[i].d = p[i - 1].d + Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
+    e[a + '-' + b] = { p, L: last(p).d, stub: m3 - m2, a, b };
+  };
+  join('u', 'lb', 0, 10); if (grow) { join('u', 's1', 0, 66); join('c', 'db', 0, 60); }
+  for (const i of [0, 1, 2]) { join('lb', 's' + i, (i - 1) * 13, LINE * GAP + NOSE); join('s' + i, 'db', 0, grow ? 84 : 40); if (grow) join('s' + i, 'c', 0, 18); }
+  return { wide, w, h, n, e };
+}
+function along(e, d, dir) {
+  d = Math.max(0, Math.min(e.L, d)); let i = 1; while (i < e.p.length - 1 && e.p[i].d < d) i++;
+  const a = e.p[i - 1], b = e.p[i], l = b.d - a.d || 1, k = (d - a.d) / l;
+  return { x: a.x + (b.x - a.x) * k - (b.y - a.y) / l * OFF * dir, y: a.y + (b.y - a.y) * k + (b.x - a.x) / l * OFF * dir };
+}
+const bay = (map, sim, at, i) => { const o = map.n[at]; if (at === 'c') return o; if (at !== 'db') return { x: o.x + (i - 1.5) * Math.min(20, o.hw / 2.6), y: o.y - 7 };
+  return sim.dbSlots === 2 ? { x: o.x + (i ? 11 : -11), y: o.y + 6 } : { x: o.x + (i % 3 - 1) * 17, y: o.y + (i < 3 ? -3 : 14) }; };
+const stay = (g, t) => t < g.t1 ? 1 : 1 - ez((t - g.t1) / 5);
+function lines(sim, t) { const q = {}; for (const r of sim.reqs) for (const g of r.segs) if (g.k === 'wait' && g.t0 <= t && t < g.t1 + 5) q[g.at] = (q[g.at] || 0) + stay(g, t); return q; }
+const room = (map, e, q) => e.b === 'db' ? Math.min(GAP, (e.stub + 24) / Math.max(1, q.db || 1)) : GAP;
+const tail = (map, e, q) => { const n = q[e.b] || 0; return n ? NOSE * Math.min(1, n) + n * room(map, e, q) : 0; };
+function inside(r, j, map, sim, t, q) { /* where a request stands at the end of stretch j */
+  const g = r.segs[j]; if (g.k === 'work') return bay(map, sim, g.at, g.slot);
+  if (g.k === 'wait') { const e = map.e[r.segs[j - 1].a + '-' + g.at]; return along(e, e.L - NOSE, 1); }
+  const f = map.e[g.a + '-' + g.b]; return f ? along(f, f.L, 1) : along(map.e[g.b + '-' + g.a], 0, -1);
+}
+function spot(r, t, map, sim, q) {
+  let i = -1; while (i + 1 < r.segs.length && r.segs[i + 1].t0 <= t) i++;
+  const s = r.segs[i]; if (!s || t >= s.t1) return null;
+  const out = { look: r.fail !== null && t >= r.fail ? 'fail' : s.full ? 'full' : 'ring', road: 1, seg: s }; let p;
+  if (s.k === 'go') {
+    const f = map.e[s.a + '-' + s.b], e = f || map.e[s.b + '-' + s.a], u = (t - s.t0) / s.d, lead = s.a === 'u' || s.back ? 0 : .15;
+    const on = v => f ? along(e, Math.min(e.L * v, e.L - tail(map, e, q)), 1) : along(e, (e.L - (s.back ? NOSE + s.back * GAP : 0)) * (1 - v), -1);
+    if (u < lead) { const k = ez(u / lead); p = mix(inside(r, i - 1, map, sim, t, q), on(0), k); out.road = k; } else p = on((u - lead) / (1 - lead));
+  } else if (s.k === 'wait') {
+    const e = map.e[r.segs[i - 1].a + '-' + s.at]; let k = 0; for (const g of s.ahead || []) k += stay(g, t); p = along(e, e.L - (k ? 0 : NOSE * ez((t - s.t0) / 4)) - (k ? NOSE + k * room(map, e, q) : 0), 1);
+  } else { const k = ez((t - s.t0) / Math.min(4, s.d)); p = mix(inside(r, i - 1, map, sim, t, q), bay(map, sim, s.at, s.slot), k); out.road = 1 - k; }
+  return Object.assign(out, p);
+}
+const swing = (sim, t) => { const a = sim.picks; let i = a.length - 1; while (i >= 0 && a[i].t > t) i--; if (i < 0) return 1; const b = a[i].v, z = i ? a[i - 1].v : b; return z + (b - z) * ez((t - a[i].t) / 4); };
+
+function drawMap(o, sim, t, opt) {
+  const { x, map } = o, { n, e, wide } = map, show = opt.show || {}, p = id => id in show ? show[id] : 1, q = lines(sim, t);
+  x.clearRect(0, 0, o.w, o.h); x.lineCap = 'round'; x.lineJoin = 'round';
+  for (const k in e) {
+    const g = e[k]; let a = Math.min(p(g.a), p(g.b)); if (k === 'u-s1') a = 1 - p('lb'); if (g.b === 'db' && g.a[0] === 's' && 'c' in n) a = Math.min(p(g.a), 1 - p('c'));
+    if (a <= 0) continue; const cut = g.a === 'lb' && !then(sim.sight[+g.b[1]], t);
+    x.globalAlpha = a; x.strokeStyle = cut ? C.soft : C.road; x.lineWidth = cut ? 3 : 19; x.setLineDash(cut ? [2, 9] : []);
+    x.beginPath(); g.p.forEach((c, i) => i ? x.lineTo(c.x, c.y) : x.moveTo(c.x, c.y)); x.stroke(); x.setLineDash([]);
+  }
+  x.globalAlpha = 1;
+  const held = new Set; for (const r of sim.reqs) if (r.hold && r.hold.t0 <= t && t < r.hold.t1) held.add(r.hold.srv + '/' + r.hold.slot);
+  const name = (id, text, color) => { const c = n[id]; x.fillStyle = color || C.ink; x.font = font(14, 700); x.textBaseline = 'middle';
+    if (wide) { const tight = id === 'lb' && o.w < (opt.show ? 1120 : 900); x.textAlign = tight ? 'right' : 'center'; x.fillText(text, tight ? c.hw : 0, c.hh + 21); } else { x.textAlign = 'left'; x.fillText(text, c.hw + 16, 0); } };
+  const draw = {
+    u() { const many = opt.people || 3, one = (dx, s, col) => { x.fillStyle = col; x.beginPath(); x.arc(dx, -9 * s + (1 - s) * 10, 7 * s, 0, 7); x.fill(); x.beginPath(); x.moveTo(dx - 13 * s, 16); x.quadraticCurveTo(dx - 13 * s, 2, dx, 2); x.quadraticCurveTo(dx + 13 * s, 2, dx + 13 * s, 16); x.fill(); };
+      if (many > 3) { one(-27, .62, C.line); one(27, .62, C.line); } if (many > 1) { one(-15, .8, C.dust); one(15, .8, C.dust); } x.strokeStyle = C.land; one(0, 1, C.ink); name('u', 'Users'); },
+    lb() { box(30, 30, 12); const a = swing(sim, t) - 1, m = (u, c) => wide ? [u, c] : [c, u];
+      x.fillStyle = C.line; for (const i of [-1, 0, 1]) { x.beginPath(); x.arc(...m(21, i * 13), 3.5, 0, 7); x.fill(); }
+      x.strokeStyle = C.ink; x.lineWidth = 4; x.beginPath(); x.moveTo(...m(-15, 0)); x.lineTo(...m(19, a * 13)); x.stroke(); x.fillStyle = C.ink; x.beginPath(); x.arc(...m(-15, 0), 6, 0, 7); x.fill(); name('lb', 'Load balancer'); },
+    c() { x.strokeStyle = C.ink; x.lineWidth = 2; for (const i of [-1.5, -.5, .5, 1.5]) for (const s of [-1, 1]) { x.beginPath(); if (wide) { x.moveTo(i * 13, s * 22); x.lineTo(i * 13, s * 28); } else { x.moveTo(s * 30, i * 10); x.lineTo(s * 36, i * 10); } x.stroke(); } box(30, 22, 5); x.lineWidth = 3; x.strokeStyle = C.line; for (const i of [-1, 0, 1]) { x.beginPath(); x.moveTo(-19, i * 11); x.lineTo(-15, i * 11); x.moveTo(-7, i * 11); x.lineTo(19, i * 11); x.stroke(); } name('c', 'Cache'); },
+    db() { const W = 34, H = 26, r = 9; x.fillStyle = C.paper; x.strokeStyle = C.ink; x.lineWidth = 2; x.beginPath(); x.moveTo(-W, -H); x.lineTo(-W, H); x.ellipse(0, H, W, r, 0, Math.PI, 0, true); x.lineTo(W, -H); x.ellipse(0, -H, W, r, 0, 0, Math.PI, true); x.fill(); x.stroke(); x.beginPath(); x.ellipse(0, -H, W, r, 0, 0, Math.PI); x.stroke();
+      for (let i = 0; i < sim.dbSlots; i++) { const b = bay(map, sim, 'db', i); hole(b.x - n.db.x, b.y - n.db.y, false); } name('db', 'Database'); }
+  };
+  const box = (hw, hh, r, col) => { x.fillStyle = C.paper; x.strokeStyle = col || C.ink; x.lineWidth = 2; x.beginPath(); x.roundRect(-hw, -hh, hw * 2, hh * 2, r); x.fill(); x.stroke(); };
+  const hole = (dx, dy, busy) => { x.fillStyle = busy ? C.soft : C.paper; x.strokeStyle = C.line; x.lineWidth = 1.5; x.beginPath(); x.roundRect(dx - 7.5, dy - 7.5, 15, 15, 4); x.fill(); x.stroke(); };
+  const server = i => { const id = 's' + i, c = n[id], st = then(sim.states[i], t), down = st === 'down'; box(c.hw, 28, 6, down ? C.stop : C.ink);
+    for (let k = 0; k < SLOTS; k++) { const b = bay(map, sim, id, k); hole(b.x - c.x, b.y - c.y, held.has(i + '/' + k)); }
+    x.fillStyle = down ? C.stop : C.ink; x.font = font(13, 700); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((opt.names || NAMES)[i] + (st === 'ok' ? '' : ' ' + st), 0, 16); };
+  for (const id in n) {
+    const k = p(id); if (k <= 0) continue; const c = n[id]; x.save(); x.translate(c.x, c.y); x.scale(k, k);
+    if (opt.look && opt.look.includes(id)) { x.strokeStyle = C.mark; x.lineWidth = 9; x.beginPath(); const hh = id === 'db' ? 36 : id === 'c' ? 26 : c.hh; x.roundRect(-c.hw - 5, -hh - 5, c.hw * 2 + 10, hh * 2 + 10, 12); x.stroke(); }
+    id[0] === 's' ? server(+id[1]) : draw[id](); x.restore();
+  }
+  let hero = null; o.dots = [];
+  for (const r of sim.reqs) { if (r.end !== null && r.end <= t || r.t0 > t) continue; const s = spot(r, t, map, sim, q); if (!s) continue; o.dots.push([r, s]); if (r.hero) hero = [r, s]; else dot(x, s, s.look, false); }
+  if (hero) { const [r, s] = hero; dot(x, s, s.look, true); const side = wide ? 0 : s.road; pill(x, s.x + 38 * side, s.y - 24 * (1 - side), Math.round(t - r.t0) + ' ms', o.w); }
+}
+
+/* ---------- 4. The time trail: the same log, drawn against time ---------- */
+function trailFor(w) {
+  const narrow = w < 620, g = narrow ? 78 : 118, L = {}; let y = 12;
+  const add = (id, h, gap) => { L[id] = { y, h, top: y, end: y + h, mid: y + h / 2 }; y += h + gap; };
+  add('u', 10, 30); add('lb', 10, 26); for (const i of [0, 1, 2]) { add('s' + i, 72, i < 2 ? 10 : 26); const s = L['s' + i]; s.row = k => s.y + 32 + k * 10; s.line = k => s.y + 23 - k * 3.6; } add('db', 58, 8); L.db.row = k => L.db.y + 9 + k * 8; L.db.line = k => L.db.y + 4;
+  return { narrow, g, L, h: y + 22, edge: w - 18, k: (w - 18 - g) / (narrow ? 180 : 340), span: narrow ? 180 : 340 };
+}
+function drawTrail(o, sim, t) {
+  const { x, map: { g, L, edge, k, span, narrow } } = o, X = s => edge - (t - s) * k; x.clearRect(0, 0, o.w, o.h);
+  for (const id in L) { const l = L[id]; x.fillStyle = C.road; x.fillRect(g, l.y, o.w - g, l.h); x.fillStyle = C.ink; x.font = font(narrow ? 13 : 14, 700); x.textAlign = 'left'; x.textBaseline = 'middle';
+    const text = { u: 'Users', lb: narrow ? 'Balancer' : 'Load balancer', s0: NAMES[0], s1: NAMES[1], s2: NAMES[2], db: 'Database' }[id]; x.fillText(text, 0, l.mid); }
+  x.save(); x.beginPath(); x.rect(g, 0, o.w - g, o.h); x.clip();
+  /* when a server was slow or down */
+  for (const i of [0, 1, 2]) sim.states[i].forEach((c, j, all) => { if (c.v === 'ok' || c.t > t) return; const l = L['s' + i], z = Math.min(t, all[j + 1] ? all[j + 1].t : t), a = Math.max(g, X(c.t)), b = X(z); if (b <= g) return;
+    x.globalAlpha = c.v === 'down' ? .16 : .1; x.fillStyle = c.v === 'down' ? C.stop : C.ink; x.fillRect(a, l.y, b - a, l.h); x.globalAlpha = 1; x.fillStyle = c.v === 'down' ? C.stop : C.ink; x.font = font(13, 800); x.textAlign = 'left'; x.textBaseline = 'middle'; if (b - a > 46) o.notes.push([c.v, a + 6, l.y + 11]); });
+  x.font = font(13, 600); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  for (let a = 100; a < span; a += 100) { const c = X(t - a); x.strokeStyle = C.land; x.lineWidth = 1.5; x.beginPath(); x.moveTo(c, 6); x.lineTo(c, L.db.end); x.stroke(); x.fillStyle = C.slate; x.fillText(a + ' ms ago', c, o.h - 5); }
+  x.textAlign = 'right'; x.fillText(sim.now - t < 2 ? 'now' : 'rewound', o.w - 2, o.h - 5);
+  const from = t - span - 20, heroes = [], ends = [];
+  const route = r => { /* the line a request has drawn so far */
+    const pts = [], red = [], bars = [], waits = []; let y = L.u.mid; const add = (s, v) => { y = v; (r.fail !== null && s >= r.fail && red ? red : pts).push([X(s), v]); };
+    pts.push([X(r.t0), y]);
+    for (const s of r.segs) { if (s.t0 > t) break; const z = Math.min(s.t1, t);
+      if (r.fail !== null && s.t0 >= r.fail && !red.length) red.push([X(s.t0), y]);
+      if (s.k === 'go') { const A = L[s.a], B = L[s.b], down = A.y < B.y, a = down ? A.end : A.top, b = down ? B.top : B.end; add(s.t0, a); add(z, a + (b - a) * (z - s.t0) / s.d); if (s.b === 'u' && z >= s.t1) add(z, L.u.mid); }
+      else if (s.k === 'work') { const v = L[s.at].row(s.slot); add(s.t0, v); add(z, v); bars.push([s, v, z]); }
+      else { const cuts = (s.ahead || []).map(a => a.t1).filter(a => a > s.t0 && a < z).sort((a, b) => a - b); let n = (s.ahead || []).length; const w = [[X(s.t0), L[s.at].line(n)]]; add(s.t0, L[s.at].line(n));
+        for (const c of cuts) { add(c, L[s.at].line(n)); w.push([X(c), L[s.at].line(n)]); n--; add(c, L[s.at].line(n)); w.push([X(c), L[s.at].line(n)]); } add(z, L[s.at].line(n)); w.push([X(z), L[s.at].line(n)]); waits.push([w, s, z]); } }
+    return { pts, red, bars, waits, y };
+  };
+  const trace = (p, col, w) => { if (p.length < 2) return; x.strokeStyle = col; x.lineWidth = w; x.beginPath(); p.forEach((c, i) => i ? x.lineTo(c[0], c[1]) : x.moveTo(c[0], c[1])); x.stroke(); };
+  const bar = (a, b, y, hh, fill, line) => { a = Math.max(g - 9, X(a)); b = X(b); if (b < g) return; x.fillStyle = fill; x.beginPath(); x.roundRect(a, y - hh / 2, Math.max(1, b - a), hh, 2); x.fill(); if (line) { x.strokeStyle = line; x.lineWidth = 1.5; x.stroke(); } };
+  x.lineJoin = 'round'; x.lineCap = 'butt'; const crowd = [];
+  for (const r of sim.reqs) { if (r.t0 > t || r.end !== null && r.end < from) continue; const v = route(r); if (r.hero) heroes.push([r, v]); else crowd.push([r, v]); if (r.end === null || r.end > t) ends.push([r, v]); }
+  for (const [, v] of crowd) { trace(v.pts, C.line, 1.25); trace(v.red, C.stop, 1.5); }
+  for (const [r] of crowd) if (r.hold && r.hold.t0 <= t) bar(r.hold.t0, Math.min(r.hold.t1, t), L['s' + r.hold.srv].row(r.hold.slot), 5, C.soft);
+  for (const [r, v] of crowd) { for (const [s, y, z] of v.bars) bar(s.t0, z, y, s.at === 'db' ? 5 : 7, C.dust); for (const [w] of v.waits) trace(w, C.dust, 2.2); if (r.fail !== null && r.fail <= t && X(r.fail) > g - 8) dot(x, { x: X(r.fail), y: v.red[0][1] }, 'fail', false); }
+  for (const [r, v] of heroes) {
+    trace(v.pts, C.mark, 7); trace(v.red, C.mark, 7); if (r.hold && r.hold.t0 <= t) bar(r.hold.t0, Math.min(r.hold.t1, t), L['s' + r.hold.srv].row(r.hold.slot), 7, C.mark, null);
+    trace(v.pts, DARK, 2); trace(v.red, '#cc2a1b', 2.5);
+    for (const [s, y, z] of v.bars) bar(s.t0, z, y, 10, C.mark, DARK);
+    if (r.fail !== null && r.fail <= t && X(r.fail) > g - 8) dot(x, { x: X(r.fail), y: v.red[0][1] }, 'fail', false);
+  }
+  const note = (s, z, y, word) => { const a = X(s.t0), b = X(z), m = (a + b) / 2; if (m > g + 20 && z - s.t0 > 6) pill(x, m, y, (word || '') + Math.round(z - s.t0) + ' ms', o.w); };
+  for (const [r, v] of heroes) { for (const [s, y, z] of v.bars) if (s.t1 <= t) note(s, z, y - 17); for (const [w, s, z] of v.waits) if (s.t1 <= t) note(s, z, last(w)[1] - 12, 'waited '); if (r.end !== null && r.end <= t && X(r.end) > g + 40) pill(x, X(r.end) + 4, L.u.mid, (r.fail === null ? Math.round(r.end - r.t0) + ' ms in total' : 'failed'), o.w - 6); }
+  for (const [text, a, y] of o.notes) { x.font = font(13, 800); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = text === 'down' ? C.stop : C.ink; x.fillText(text, a, y); } o.notes.length = 0;
+  x.strokeStyle = C.ink; x.lineWidth = 2; x.beginPath(); x.moveTo(edge, 6); x.lineTo(edge, L.db.end); x.stroke();
+  for (const pass of [false, true]) for (const [r, v] of ends) if (r.hero === pass) { const s = r.segs.filter(a => a.t0 <= t).pop(); dot(x, { x: edge, y: v.y }, r.fail !== null && r.fail <= t ? 'fail' : s && s.full ? 'full' : 'ring', pass); }
+  x.restore();
+}
+
+/* ---------- 5. What the yellow request is doing, in words ---------- */
+const heroAt = (sim, t, done) => { let h = null; for (const r of sim.reqs) if (r.hero && r.t0 <= t && (!done || r.end !== null && r.end <= t)) h = r; return h; };
+function tellMap(sim, t) {
+  const r = heroAt(sim, t); if (!r) return 'is about to start'; const s = NAMES[r.srv], g = r.segs.filter(a => a.t0 <= t).pop();
+  if (r.end !== null && t >= r.end) return r.fail === null ? `was answered in ${Math.round(r.end - r.t0)} ms` : 'came back with an error';
+  if (r.fail !== null && t >= r.fail) return r.why === 'full' ? `was refused, because the line at ${s} is full` : `failed, because ${s} is down`;
+  if (g.k === 'wait') return `is waiting in line at ${s}`; if (g.k === 'work') return g.at === 'db' ? 'is being looked up in the database' : g.full ? `has its data, and ${s} prepares the answer` : `is being handled by ${s}`;
+  return { 'u-lb': 'is going to the load balancer', 'lb-s': `was sent to ${s}`, 's-db': `makes ${s} ask the database`, 'db-s': `gets its data back to ${s}`, 's-lb': 'is on its way back', 'lb-u': 'is on its way back' }[g.a.replace(/\d/, '') + '-' + g.b.replace(/\d/, '')];
+}
+function tellTrail(sim, t) {
+  const r = heroAt(sim, t, true); if (!r) return 'is still on its way'; const sum = f => Math.round(r.segs.filter(f).reduce((a, g) => a + g.t1 - g.t0, 0));
+  if (r.fail !== null) return r.why === 'full' ? 'was refused last time, because the line was full' : 'failed last time, because the server was down';
+  const go = sum(g => g.k === 'go'), work = sum(g => g.k === 'work' && g.at !== 'db'), db = sum(g => g.at === 'db'), wait = sum(g => g.k === 'wait');
+  return `took ${go + work + db + wait} ms last time: ${go} travelling, ${work} in the server, ${db} in the database, ${wait} waiting in line`;
+}
+
+/* ---------- 6. Stages, clocks and controls ---------- */
+const PER_SECOND = 25; /* one second on screen shows 25 ms */
+const A = { sim: new Sim({}), t: 0, play: !calm.matches, speed: 1, stages: [] };
+const G = { sim: null, t: 0, play: !calm.matches, speed: 1, stages: [], step: 0, ms: 0, todo: [], show: { lb: 0, s0: 0, s2: 0, c: 0 }, born: {} };
+const cfg = c => ({ dbSlots: 2, dbWork: 24, dbHop: HOP * 1.6, follow: false, seed: 5, ...c });
+const STEPS = [
+  { h: 'One server', p: 'A few users. One server answers them all and asks the database when it needs data.', set: { rate: .025, on: [1], balancer: false, cache: 0 }, people: 1, has: [], look: [] },
+  { h: 'More users arrive', p: 'The server can work on four requests at a time. The rest wait in line, and when the line is full, new requests are refused.', set: { rate: .07, on: [1], balancer: false, cache: 0 }, people: 3, has: [], look: ['s1'] },
+  { h: 'Add servers and a load balancer', p: 'The balancer gives each server a turn. The line clears and nobody is refused.', set: { rate: .07, on: [0, 1, 2], balancer: true, cache: 0 }, people: 3, has: ['lb', 's0', 's2'], look: ['lb', 's0', 's2'] },
+  { h: 'Now the database is busy', p: 'Traffic grows again. All three servers now wait for the same database, so lines build up everywhere.', set: { rate: .12, on: [0, 1, 2], balancer: true, cache: 0 }, people: 5, has: ['lb', 's0', 's2'], look: ['db'] },
+  { h: 'Add a cache', p: 'Most requests are answered by the cache and turn back early. The database can breathe again.', set: { rate: .12, on: [0, 1, 2], balancer: true, cache: .9 }, people: 5, has: ['lb', 's0', 's2', 'c'], look: ['c'] }
+];
+A.sim.run(520); A.t = A.sim.now;
+
+function stage(clock, id, plan, draw) {
+  const cv = $(id), o = { cv, x: cv.getContext('2d'), w: 0, h: 0, seen: true, notes: [], draw };
+  const fit = () => { const w = Math.round(cv.clientWidth); if (!w) return; o.map = plan(w); cv.style.height = o.map.h + 'px'; const d = Math.min(3, devicePixelRatio || 1); o.w = w; o.h = o.map.h; cv.width = Math.round(w * d); cv.height = Math.round(o.h * d); o.x.setTransform(d, 0, 0, d, 0, 0); clock.dirty = true; };
+  const size = new ResizeObserver(() => { if (Math.round(cv.clientWidth) !== o.w) requestAnimationFrame(fit); }); size.observe(cv);
+  const view = new IntersectionObserver(a => { o.seen = last(a).isIntersecting; clock.dirty = true; }, { rootMargin: '80px' }); view.observe(cv);
+  clock.stages.push(o); fit(); return o;
+}
+const mapStage = stage(A, 'map', w => mapFor(w, false), o => { drawMap(o, A.sim, A.t, {}); say('say-map', tellMap(A.sim, A.t)); });
+stage(A, 'trail', trailFor, o => { drawTrail(o, A.sim, A.t); say('say-trail', tellTrail(A.sim, A.t)); });
+stage(A, 'duo', trailFor, o => drawTrail(o, A.sim, A.t));
+const say = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+
+function apply(set) { const s = G.sim; s.on = set.on; s.balancer = set.balancer; s.cache = set.cache; if (s.turn >= set.on.length) s.turn = 0; if (s.rate !== set.rate) s.traffic(set.rate); }
+function step(i, jump) {
+  const S = STEPS[i], quick = jump || calm.matches || !G.play; for (const f of G.todo) f.fn(); G.todo = []; G.step = i;
+  if (jump || !G.sim) { G.sim = new Sim(cfg(S.set)); G.sim.run(i === 3 ? 420 : 300); G.t = G.sim.now; G.born = {}; for (const k in G.show) G.show[k] = S.has.includes(k) ? 1 : 0; }
+  else { const fresh = S.has.filter(k => !G.show[k]); fresh.forEach((k, j) => { if (quick) G.show[k] = 1; else G.born[k] = G.ms + (k === 'lb' || k === 'c' ? 0 : 450 + 150 * j); });
+    if (quick || !fresh.length) apply(S.set); else G.todo.push({ at: G.ms + (fresh.length > 1 ? 1350 : 700), fn: () => apply(S.set) }); }
+  $('tale-h').textContent = S.h; $('tale-p').textContent = S.p; $('back').disabled = !i; $('next').textContent = i === STEPS.length - 1 ? 'Start again' : 'Next step';
+  document.querySelectorAll('#steps li').forEach((li, j) => { li.className = j < i ? 'done' : ''; const b = li.firstElementChild; j === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); b.setAttribute('aria-label', `Step ${j + 1}: ${STEPS[j].h}`); });
+  G.dirty = true;
+}
+step(0, true);
+stage(G, 'grow', w => mapFor(w, true), o => drawMap(o, G.sim, G.t, { show: G.show, people: STEPS[G.step].people, look: STEPS[G.step].look, names: ['Server 2', 'Server 1', 'Server 3'] }));
+
+const REWS = ['rew-map', 'rew-trail'], PLAYS = ['play-map', 'play-trail'];
+function sync() {
+  const back = Math.round(A.t - A.sim.now); for (const id of REWS) { if (+$(id).value !== back) $(id).value = back; $(id + '-out').textContent = back > -2 ? 'now' : `${-back} ms ago`; }
+  for (const id of PLAYS) $(id).textContent = A.play ? 'Pause' : 'Play'; $('play-grow').textContent = G.play ? 'Pause' : 'Play';
+}
+function present() { A.t = A.sim.now; A.dirty = true; }
+for (const id of PLAYS) $(id).addEventListener('click', () => { A.play = !A.play; sync(); });
+$('play-grow').addEventListener('click', () => { G.play = !G.play; sync(); });
+for (const id of REWS) $(id).addEventListener('input', () => { A.play = false; A.t = A.sim.now + +$(id).value; A.dirty = true; sync(); });
+for (const box of ['b-map', 'b-trail']) $(box).addEventListener('change', ev => { const v = ev.target.value; present(); A.sim.set(1, v); for (const p of ['b1-', 'b2-']) $(p + v).checked = true; if (!A.play && !calm.matches) A.play = true; sync(); });
+$('speed').addEventListener('change', ev => { A.speed = +ev.target.value; });
+$('rate').addEventListener('input', () => { const v = +$('rate').value; $('rate-out').textContent = v + ' requests a second'; present(); A.sim.traffic(v / 1000); sync(); });
+$('map').addEventListener('pointerdown', ev => { const b = $('map').getBoundingClientRect(), px = ev.clientX - b.left, py = ev.clientY - b.top; let best = null, d = 30; for (const [r, s] of mapStage.dots || []) { const k = Math.hypot(s.x - px, s.y - py); if (k < d) { d = k; best = r; } } if (best) { A.sim.mark(best); A.dirty = true; } });
+const pair = on => { $('duo').hidden = !on; $('both').textContent = on ? 'Remove time trail' : 'Add time trail'; A.dirty = true; };
+$('both').addEventListener('click', () => pair($('duo').hidden)); $('see').addEventListener('click', () => pair(true));
+$('next').addEventListener('click', () => G.step === STEPS.length - 1 ? step(0, true) : step(G.step + 1, false));
+$('back').addEventListener('click', () => step(Math.max(0, G.step - 1), true));
+document.querySelectorAll('#steps button').forEach((b, i) => b.addEventListener('click', () => { if (i !== G.step) step(i, i !== G.step + 1); }));
+
+function tick(k, dt) {
+  const seen = k.stages.filter(o => o.seen && o.map && !o.cv.hidden);
+  if (seen.length && k.play) { k.t += dt / 1000 * PER_SECOND * k.speed; if (k.t > k.sim.now) k.sim.run(k.t); k.dirty = true;
+    if (k === A) sync(); else { G.ms += dt; for (const id in G.born) G.show[id] = ez((G.ms - G.born[id]) / 550); while (G.todo.length && G.todo[0].at <= G.ms) G.todo.shift().fn(); } }
+  if (k.dirty) { k.dirty = false; for (const o of seen) o.draw(o); }
+}
+let was = performance.now();
+const frame = now => { const dt = Math.min(60, now - was); was = now; tick(A, dt); tick(G, dt); requestAnimationFrame(frame); };
+const repaint = () => { colors(); A.dirty = G.dirty = true; };
+colors(); sync(); requestAnimationFrame(frame);
+const theme = new MutationObserver(repaint); theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint);
+if (document.fonts) document.fonts.load('700 14px Manrope').then(repaint, () => {});
+}
+</script>
+</body>
+</html>
