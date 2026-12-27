@@ -1,0 +1,5 @@
+#look { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: 8px 0 2px; min-height: 44px; }
+#look[hidden] { display: none; }
+#look label { font-weight: 600; }
+#look input { flex: 1 1 150px; max-width: 280px; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+#look output { flex: 1 1 230px; font-size: 16px; min-height: 1.5em; }

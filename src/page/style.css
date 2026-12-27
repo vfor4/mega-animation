@@ -1,0 +1,74 @@
+@font-face { font-family: 'Atkinson Next'; src: url(./atkinson-next.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
+
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 'Atkinson Next', system-ui, sans-serif; overflow-x: clip; }
+main { max-width: 1080px; margin: auto; padding: 26px max(16px, 4vw) 48px; }
+h1 { font-size: clamp(27px, 4.4vw, 38px); line-height: 1.1; font-weight: 700; margin: 0 0 8px; letter-spacing: -.01em; text-wrap: balance; }
+p { margin: 0; max-width: 66ch; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--move); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* What goes wrong? */
+fieldset { border: 0; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+legend { float: left; font-weight: 600; margin: 0 8px 0 0; padding: 0; }
+fieldset label { position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--rule); border-radius: 6px; cursor: pointer; line-height: 1.2; text-align: center; }
+fieldset input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+fieldset label:hover { border-color: var(--sub); }
+fieldset label:has(:checked) { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
+fieldset label:has(:focus-visible) { outline: 3px solid var(--move); outline-offset: 3px; }
+@media (max-width: 600px) {
+  legend { float: none; flex-basis: 100%; margin-bottom: 8px; }
+  fieldset label { flex: 1 1 calc(50% - 4px); padding: 0 8px; }
+}
+
+/* A second row of choices. */
+#with { margin-top: 12px; }
+#with[hidden] { display: none; }
+#with label { min-height: 40px; font-size: 16px; }
+#pick:has(+ #with) legend, #with legend { min-width: 121px; }
+@media (max-width: 600px) { #with label { font-size: 15px; } }
+
+/* The sentence, the buttons, the picture and the timeline.
+   --cap and --cap-phone keep room for the longest sentence of a lesson, so nothing jumps. */
+#say { display: flex; gap: 12px 28px; align-items: flex-start; justify-content: space-between; margin: 20px 0 16px; border-top: 1.5px solid var(--ink); padding-top: 14px; }
+#cap { font-size: 20px; line-height: 1.35; min-height: var(--cap); flex: 1; }
+#cap b { display: block; font-size: 15px; font-weight: 400; color: var(--sub); }
+#btns { display: flex; gap: 8px; flex: none; }
+button { font: 600 16px/1 'Atkinson Next', system-ui, sans-serif; height: 44px; min-width: 44px; padding: 0 14px; border-radius: 6px; border: 1.5px solid var(--rule); background: none; color: var(--ink); cursor: pointer; display: flex; gap: 8px; align-items: center; justify-content: center; }
+button:hover { border-color: var(--sub); }
+button svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+#play { background: var(--ink); border-color: var(--ink); color: var(--bg); min-width: 100px; }
+#stage, #trace { display: block; width: 100%; font-family: inherit; overflow: visible; }
+#trace:focus:not(:focus-visible) { outline: none; }
+#trace { margin-top: 14px; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#trace:has(+ #stage) { margin: -6px 0 8px; }
+@media (max-width: 560px) {
+  #say { flex-direction: column; }
+  #btns { align-self: stretch; }
+  #btns button { flex: 1; padding: 0 8px; }
+  #cap { min-height: var(--cap-phone); font-size: 19px; flex: none; }
+}
+@media (min-width: 561px) and (max-width: 800px) {
+  main { padding-top: 18px; }
+  fieldset { margin-top: 12px; }
+  legend { float: none; flex-basis: 100%; }
+  fieldset label { flex: 1 1 var(--choice, auto); padding: 0 10px; }
+  #with label { flex: 1 1 22%; }
+  #with.six label { flex: 1 1 30%; }
+  #say { margin: 14px 0 10px; padding-top: 10px; }
+  #cap { font-size: 18px; min-height: 5.4em; }
+  #btns button { padding: 0 10px; }
+}
+
+/* What real code also needs */
+#notes { margin-top: 34px; border-top: 1.5px solid var(--ink); padding-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 20px 32px; }
+#notes h2 { font-size: 18px; line-height: 1.25; margin: 0 0 4px; font-weight: 650; }
+#notes p { font-size: 16px; }
+small { display: block; font-size: 14px; color: var(--sub); margin-top: 24px; max-width: 80ch; }
+
+/* The links to the lessons before and after. Not part of the designs. */
+nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 28px; margin-top: 34px; border-top: 1.5px solid var(--ink); padding-top: 8px; }
+nav a { display: flex; align-items: center; min-height: 44px; font-weight: 600; }
+nav .next { margin-left: auto; }
+nav .build { flex-basis: 100%; }

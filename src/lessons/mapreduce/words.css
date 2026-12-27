@@ -1,0 +1,5 @@
+#words { margin-top: 34px; border-top: 1.5px solid var(--ink); padding-top: 18px; }
+#words h2 { font-size: 22px; line-height: 1.25; margin: 0 0 4px; font-weight: 650; }
+#words fieldset { margin: 14px 0 16px; }
+#words label { flex: 0 0 auto; padding: 0 16px; }
+#flow { display: block; width: 100%; font-family: inherit; overflow: visible; }

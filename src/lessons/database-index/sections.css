@@ -1,0 +1,19 @@
+#grow, #book { margin-top: 34px; border-top: 1.5px solid var(--ink); padding-top: 18px; }
+#grow h2, #book h2 { font-size: 22px; line-height: 1.25; margin: 0 0 4px; font-weight: 650; }
+
+#grow form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 8px; }
+#grow input { font: 600 17px/1 'Atkinson Next', system-ui, sans-serif; height: 44px; width: 92px; padding: 0 12px; border: 1.5px solid var(--rule); border-radius: 6px; background: var(--bg); color: var(--ink); }
+#grow-says { min-height: 3em; font-size: 17px; margin: 4px 0 8px; }
+/* A big tree scrolls inside its own box. */
+#grow-box { overflow-x: auto; overflow-y: hidden; }
+#grow-tree { display: block; font-family: inherit; }
+
+#book fieldset { margin: 14px 0 12px; }
+#book label { font-size: 16px; min-height: 40px; padding: 0 12px; }
+#book-says { min-height: 4.5em; font-size: 17px; margin-bottom: 10px; }
+#book-says b { font-weight: 650; }
+#book-names { display: block; width: 100%; font-family: inherit; }
+@media (max-width: 600px) {
+  #book label { flex: 1 1 100%; justify-items: start; }
+  #book-says { min-height: 6em; }
+}
