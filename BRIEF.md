@@ -38,47 +38,13 @@ anything silently. Every difference from the design is named in the report.
   built and wait for the owner's review. The owner approved the idea with the Saga lesson: tiny parts
   that each do one thing (shapes, moves, rules), and a part that comes back is not listed twice.
   Each lesson has one new link at the bottom, "Build your own animation".
-- The home page starts with a big panel that leads to the builder. Below it are all lessons in six topics, with a search field. Every other page has a line on top
-  with "All lessons", which opens a list. The owner approved both with a demo. The topics in
+- The home page starts with a big panel that leads to the builder. Below it are all lessons in six
+  topics, with a search field. Every other page has a line on top with "All lessons", which opens a list. The owner approved both with a demo. The topics in
   `src/lessons/topics.ts` are also the order of Previous and Next.
+- The site has a dark and a light theme, with the colours of the design files. Agreed: the light green and yellow
+  are a little darker than in the designs, so small text is easy to read.
 - Not decided yet: whether Raft belongs on the site.
 
 ## How it is built
 
-- Vite + TypeScript, no UI framework, drawings in SVG. A static site without a backend.
-- `src/page/` is the same for all lessons: `player.ts` (page, buttons, clock, timeline),
-  `style.css`, and `themes.css` with every colour. `home.ts` is the home page, `menu.ts` the line on top
-  and its list, `search.ts` the search in both, and `memory.ts` remembers in the browser which lessons were opened.
-- `src/draw/svg.ts` is the shared drawing kit, and `src/draw/parts.ts` has parts that several lessons
-  share: boxes, labels, legends and timelines. `src/draw/slim-timeline.ts` is the thin timeline for
-  lessons whose picture already shows the time.
-- `src/lessons/<name>/` is one lesson: `story.ts` lists every event of a run, `drawing.ts` draws
-  the picture and the timeline from that list and the time t, `index.ts` holds the texts.
-  A lesson can bring its own control, like "Look back" in event sourcing.
-  A lesson can also bring a section below the timeline (`extra`), like the live bucket of the
-  rate limiter, and a second row of choices (`variants`), like the levels in transactions.
-  Helpers for all lessons: `time.ts` (how fast each step plays), `script.ts` (runs written as a script) and `events.ts` (the queue of a simulation).
-  `src/lessons/lesson.ts` says what a lesson must have, `catalog.ts` lists them all, and
-  `topics.ts` puts them into topics. A new lesson must be added to both.
-- `src/build/` is the page where readers build their own animation. It loads only when it's opened.
-  A board is plain data: shapes, steps and groups (`board.ts`). A step is one move of one shape plus
-  one rule that says when it happens. `shapes.ts`, `moves.ts` and `rules.ts` hold one entry per part,
-  `engine.ts` turns the steps into a film and gives the board at a time t, and `groups.ts` holds the
-  ready-made groups from the lessons. `tiles.ts` draws the tiles and says which lesson needs a part
-  first. `page.ts` is the page, `settings.ts` its form, `store.ts` saves in the browser, and
-  `parts-page.ts` is the page with all parts. The lessons themselves don't use any of this.
-  To add a part, add it to the list in `board.ts`, to its file and to `tiles.ts`.
-- There is a dark and a light theme, with the colours of the design files. Only the
-  light green and yellow are a little darker, for easier reading (the owner's choice). The site starts with the
-  setting of the device, and the sun/moon button (`src/page/theme.ts`) switches it and remembers the choice.
-  A small script in `index.html` sets the theme before anything is drawn. All colours are in
-  `themes.css`. Drawings use the same colour names, so they follow by themselves. Never write a
-  colour anywhere else.
-
-## How to work
-
-- One lesson at a time, then wait for the owner's OK.
-- Compare each finished lesson with its design file: same picture at many moments, on a computer
-  and on a phone.
-- The owner handles git.
-- Browser checks happen in Chrome only. No unit tests.
+`CLAUDE.md` has the overview. `src/lessons/CLAUDE.md` and `src/build/CLAUDE.md` explain those two folders.

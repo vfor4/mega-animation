@@ -1,6 +1,5 @@
 // Uses the builder like a reader does, in Chrome: `npm run look:builder`, or one part with `npm run look:builder -- phone`.
 import { writeFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
 import { chrome, OUT as dir, report, serve, sleep } from './browser.mjs';
 
 const only = process.argv.slice(2).filter((w) => !w.startsWith('--')), out = report(process.argv.includes('--all')), site = await serve();
@@ -26,6 +25,8 @@ async function open(w, h, hash = '#/build', opts = {}) {
 }
 const ok = (log, name, good, more) => out.ok(`${log}: ${name}`, good, more);
 const sort = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
+/** The window never changes its size in these parts. So the timeline's width is measured once, and Chrome doesn't lay out the page again after each of thousands of clicks. */
+const fixWidth = `(()=>{const real=Object.getOwnPropertyDescriptor(Element.prototype,'clientWidth').get;let w=0;Object.defineProperty(Element.prototype,'clientWidth',{configurable:true,get(){return this.id==='time'?w||=real.call(this):real.call(this)}})})()`;
 const tests = {
   async newParts(log) {
     const u = await open(1440, 2000);
@@ -264,6 +265,7 @@ const tests = {
   ...Object.fromEntries([0, 1, 2, 3, 4].map((part) => ['settings' + part, async (log) => {
     const u = await open(1440, 1000, '#/parts', { still: true });
     try {
+      await u.js(fixWidth);
       const r = await u.js(`(async()=>{const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],bad=[];let n=0;const wait=ms=>new Promise(r=>setTimeout(r,ms));
         const ids=$$('.open a').map(a=>a.getAttribute('href').split('/')[2]).filter((x,i)=>i%5===${part});
         const check=(w)=>{const h=$('#stage-own').innerHTML+$('#steps').innerHTML+$('#settings').innerHTML+$('#how-many').textContent;if(/NaN|undefined|\\[object/.test(h))bad.push(w)};
@@ -312,11 +314,14 @@ const tests = {
 };
 const names = Object.keys(tests), unknown = only.filter((n) => !names.includes(n));
 if (unknown.length) { console.log(`No part "${unknown.join(', ')}". There are: ${names.join(' ')}`); process.exitCode = 1; }
-// The slow ones first. Never more Chromes than half of the processors, and at most six.
+// The slow ones first. Never more than three Chromes at the same time.
 const slow = (n) => /^(settings|every)/.test(n), queue = (only.length ? only.filter((n) => tests[n]) : names).sort((a, b) => slow(b) - slow(a)), done = queue.length;
-const lanes = Math.max(2, Math.min(6, availableParallelism() >> 1));
-await Promise.all(Array.from({ length: lanes }, async () => {
-  for (let n; (n = queue.shift());) try { await tests[n](n); } catch (e) { out.ok(`${n} ran to the end`, false, e.message); }
+await Promise.all([1, 2, 3].map(async () => {
+  for (let n; (n = queue.shift());) {
+    const start = Date.now();
+    try { await tests[n](n); } catch (e) { out.ok(`${n} ran to the end`, false, e.message); }
+    if (process.argv.includes('--all')) console.log(`      ${n}: ${((Date.now() - start) / 1000).toFixed(0)} s`);
+  }
 }));
 out.end(`${done} parts of the builder`);
 await site.close();

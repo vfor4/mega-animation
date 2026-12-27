@@ -22,6 +22,7 @@ Then open the address that it prints, usually http://localhost:5173.
 | `npm run check` | Checks the types |
 | `npm run build` | Checks the types and builds the site into `dist/` |
 | `npm run preview` | Shows the built site |
+| `npm run look` | Checks the whole site in Chrome. `npm run look -- cache` checks one lesson and makes a picture of it |
 
 The result in `dist/` is a static site without a backend. You can put it in any folder of any static host.
 
@@ -62,6 +63,7 @@ src/
   draw/        the drawing kit: boxes, labels, arrows, timelines
   lessons/     one folder per lesson, and topics.ts with their order
   build/       the page for building your own animation
+tools/         the checks in Chrome
 ```
 
 ## Add a lesson

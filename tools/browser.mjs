@@ -9,6 +9,8 @@ export const ROOT = join(import.meta.dirname, '..');
 /** Pictures and the remembered drawings. Not in git. */
 export const OUT = join(ROOT, '.look');
 mkdirSync(OUT, { recursive: true });
+// So Chrome also stops when somebody stops a check.
+for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => process.exit(1));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Starts the site on a free port, so a dev server that already runs is left alone. */
@@ -25,8 +27,8 @@ export async function serve() {
 export async function chrome() {
   const profile = mkdtempSync(join(tmpdir(), 'look-'));
   const program = spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', '--remote-debugging-port=0', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const kill = () => program.kill();
-  process.once('exit', kill);
+  const kill = () => program.kill(), stop = () => { kill(); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); };
+  process.once('exit', stop);
   const address = await new Promise((done, fail) => {
     let text = '';
     program.once('error', () => fail(new Error('Chrome does not start. Set CHROME to its path.')));
@@ -35,7 +37,7 @@ export async function chrome() {
   const base = `http://${new URL(address).host}`;
 
   const close = async () => {
-    process.off('exit', kill);
+    process.off('exit', stop);
     await new Promise((r) => { program.once('exit', r); kill(); });
     await sleep(150); // Its helpers are still writing.
     try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* The system cleans it up later. */ }
