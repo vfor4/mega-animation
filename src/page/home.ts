@@ -5,6 +5,9 @@ import { themeButton } from './theme';
 import { filter, search, TICK, wordsOf } from './search';
 import './home.css';
 
+/** The picture next to the link to the builder: a message goes from one box to the other. */
+const OWN = `<svg viewBox="0 0 300 120" aria-hidden="true"><path class="edge" d="M94 60h112"/><rect class="box" x="4" y="28" width="90" height="64" rx="8"/><rect class="box" x="206" y="28" width="85" height="64" rx="8"/><rect class="frame" x="198" y="20" width="101" height="80" rx="4"/><rect class="message" x="32" y="49" width="34" height="22" rx="4"/><g class="done"><rect x="238" y="47" width="26" height="26" rx="4"/><path d="M245 60.5l4.5 4.5l8-9.5"/></g></svg>`;
+
 /** The page with every lesson. Returns a function that takes it away again. */
 export function openHome(): () => void {
   document.title = 'System design in motion';
@@ -12,6 +15,7 @@ export function openHome(): () => void {
   main.id = 'home';
   main.innerHTML = `<div class="title"><h1>System design in motion</h1>${themeButton()}</div>
 <p>${inOrder.length} short lessons that move. Open one, press play, and break something.</p>
+<section class="own"><div><h2>Build your own animation</h2><p>Take the small parts of the lessons, and make something new with them.</p><a class="go" href="#/build">Open the builder</a></div>${OWN}</section>
 <div id="tools">${search('find')}${last ? `<a class="go" href="#/${last.id}">Continue: ${last.name}</a>` : `<a class="go" href="#/${inOrder[0].id}">Start with ${inOrder[0].name}</a>`}</div>
 ${TOPICS.map((t) => {
     const n = t.list.filter((x) => wasOpened(x.id)).length;
@@ -20,8 +24,7 @@ ${TOPICS.map((t) => {
       return `<li data-words="${wordsOf(l, about)}"><a href="#/${id}"><span class="picture"><svg data-id="${id}" aria-hidden="true"></svg></span><b>${l.name}${wasOpened(id) ? TICK : ''}</b><span class="about">${about}</span></a></li>`;
     }).join('')}</ul></section>`;
   }).join('')}
-<p class="nothing" hidden>No lesson has these words. Try another one.</p>
-<section class="own"><h2>Build your own animation</h2><p>Take the small parts of the lessons, and make something new with them.</p><a class="go" href="#/build">Open the builder</a></section>`;
+<p class="nothing" hidden>No lesson has these words. Try another one.</p>`;
   document.body.prepend(main);
   main.querySelector<HTMLInputElement>('#find')!.oninput = (e) => filter(main, (e.target as HTMLInputElement).value);
 

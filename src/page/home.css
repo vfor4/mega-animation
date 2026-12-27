@@ -8,7 +8,25 @@
 #home section > p { color: var(--sub); }
 #home .top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 #home .top span { color: var(--sub); font-size: 16px; flex: none; }
-#home .own .go { margin-top: 14px; }
+/* The way to the builder: the page's colours the other way round, so it's the first thing to see. */
+#home .own { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px 40px; margin-top: 22px; border: 0; border-radius: 10px; padding: 24px 28px; background: var(--ink); color: var(--bg); }
+#home .own h2 { font-size: 28px; }
+#home .own p { color: inherit; }
+#home .own .go { margin-top: 16px; background: var(--bg); color: var(--ink); }
+#home .own .go::after { content: ''; position: absolute; inset: 0; border-radius: 10px; }
+#home .own .go:focus-visible { outline: none; }
+#home .own .go:focus-visible::after { outline: 3px solid var(--move); outline-offset: 3px; }
+#home .own:hover .go { text-decoration: underline; text-underline-offset: 3px; }
+#home .own svg { flex: 0 1 300px; min-width: 0; }
+#home .own .box, #home .own .edge { fill: none; stroke: var(--bg); stroke-width: 2.5; }
+#home .own .frame { fill: none; stroke: var(--bg); opacity: .6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+#home .own .message { fill: var(--move); stroke: var(--bg); stroke-width: 1.5; animation: own-go 4s ease-in-out infinite; }
+#home .own .done { animation: own-done 4s infinite; }
+#home .own .done rect { fill: var(--safe); }
+#home .own .done path { fill: none; stroke: var(--on); stroke-width: 2.5; }
+@keyframes own-go { 0%, 15% { transform: none; opacity: 1; } 50% { transform: translateX(202px); opacity: 1; } 52%, 100% { transform: translateX(202px); opacity: 0; } }
+@keyframes own-done { 0%, 50% { opacity: 0; } 52%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #home .own .message, #home .own .done { animation: none; } }
 #home ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 20px; }
 #home li a { display: block; text-decoration: none; }
 #home .picture { display: block; height: 190px; padding: 14px 14px 0; overflow: hidden; border: 1.5px solid var(--rule); border-radius: 6px; margin-bottom: 8px; }
@@ -22,6 +40,9 @@
 @media (max-width: 600px) {
   #home .search { flex: 1 1 100%; }
   #home .go { flex: 1; justify-content: center; text-align: center; }
+  #home .own { padding: 20px; }
+  #home .own h2 { font-size: 24px; }
+  #home .own svg { display: none; }
   #home .own .go { display: flex; }
   #home ul { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 8px; }
   #home li a { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 0 14px; padding: 9px 0; align-content: center; }

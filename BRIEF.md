@@ -38,7 +38,7 @@ anything silently. Every difference from the design is named in the report.
   built and wait for the owner's review. The owner approved the idea with the Saga lesson: tiny parts
   that each do one thing (shapes, moves, rules), and a part that comes back is not listed twice.
   Each lesson has one new link at the bottom, "Build your own animation".
-- The home page shows all lessons in six topics, with a search field. Every other page has a line on top
+- The home page starts with a big panel that leads to the builder. Below it are all lessons in six topics, with a search field. Every other page has a line on top
   with "All lessons", which opens a list. The owner approved both with a demo. The topics in
   `src/lessons/topics.ts` are also the order of Previous and Next.
 - Not decided yet: whether Raft belongs on the site.

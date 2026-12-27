@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "look": "node tools/look.mjs",
+    "keep": "node tools/look.mjs keep",
+    "same": "node tools/look.mjs same",
+    "look:builder": "node tools/builder.mjs"
   },
   "devDependencies": {
     "typescript": "^7.1.2",
