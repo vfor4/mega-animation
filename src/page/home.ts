@@ -8,6 +8,12 @@ import './home.css';
 /** The picture next to the link to the builder: a message goes from one box to the other. */
 const OWN = `<svg viewBox="0 0 300 120" aria-hidden="true"><path class="edge" d="M94 60h112"/><rect class="box" x="4" y="28" width="90" height="64" rx="8"/><rect class="box" x="206" y="28" width="85" height="64" rx="8"/><rect class="frame" x="198" y="20" width="101" height="80" rx="4"/><rect class="message" x="32" y="49" width="34" height="22" rx="4"/><g class="done"><rect x="238" y="47" width="26" height="26" rx="4"/><path d="M245 60.5l4.5 4.5l8-9.5"/></g></svg>`;
 
+/** The picture next to the link to the agent viewer: each request sends everything again, and one thing more. */
+const CALLS = `<svg viewBox="0 0 300 120" aria-hidden="true">${[1, 2, 3].map((n) => {
+  const y = n * 36 - 28, old = Array.from({ length: n }, (_, i) => `<rect class="box" x="${4 + i * 42}" y="${y}" width="34" height="24" rx="4"/>`).join('');
+  return `${old}<rect class="message" x="${4 + n * 42}" y="${y}" width="34" height="24" rx="4"/><path class="edge" d="M186 ${y + 12}h34m-8-7l8 7l-8 7"/><rect class="box" x="232" y="${y}" width="58" height="24" rx="4"/>`;
+}).join('')}</svg>`;
+
 /** The page with every lesson. Returns a function that takes it away again. */
 export function openHome(): () => void {
   document.title = 'System design in motion';
@@ -16,6 +22,7 @@ export function openHome(): () => void {
   main.innerHTML = `<div class="title"><h1>System design in motion</h1>${themeButton()}</div>
 <p>${inOrder.length} short lessons that move. Open one, press play, and break something.</p>
 <section class="own"><div><h2>Build your own animation</h2><p>Take the small parts of the lessons, and make something new with them.</p><a class="go" href="#/build">Open the builder</a></div>${OWN}</section>
+<section class="own calls"><div><h2>See what your AI agent did</h2><p>Open its JSON files and watch every call.</p><a class="go" href="agent-viewer/index.html">Open viewer</a></div>${CALLS}</section>
 <div id="tools">${search('find')}${last ? `<a class="go" href="#/${last.id}">Continue: ${last.name}</a>` : `<a class="go" href="#/${inOrder[0].id}">Start with ${inOrder[0].name}</a>`}</div>
 ${TOPICS.map((t) => {
     const n = t.list.filter((x) => wasOpened(x.id)).length;

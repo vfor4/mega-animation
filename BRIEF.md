@@ -43,6 +43,10 @@ anything silently. Every difference from the design is named in the report.
   `src/lessons/topics.ts` are also the order of Previous and Next.
 - The site has a dark and a light theme, with the colours of the design files. Agreed: the light green and yellow
   are a little darker than in the designs, so small text is easy to read.
+- The agent viewer (`public/agent-viewer/index.html`) opens JSON files of the Claude API and shows what an agent did. It never sends
+  anything. The owner wants the style of the "How the agent works" page. On 2026-12-28 the owner decided to put it on the site, so it
+  is public: a second, quieter panel on the home page leads to it. It stays one file, so it can also be used without the site.
+  When the files don't tell which response belongs to which request, the viewer guesses and says so. It waits for the owner's review.
 - Not decided yet: whether Raft belongs on the site.
 
 ## How it is built

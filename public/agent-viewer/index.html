@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page may not talk to any server, so the files that you open stay on your computer. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Agent viewer</title>
+<script>
+// On the site, the page has the theme that the visitor chose there. Alone, it follows the device.
+function useTheme() {
+  let theme;
+  try { theme = localStorage.getItem('theme'); } catch { /* Then it follows the device. */ }
+  document.documentElement.style.colorScheme = theme === 'dark' || theme === 'light' ? theme : '';
+}
+useTheme();
+addEventListener('storage', useTheme);
+</script>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f4f6f5, #14191a); --card: light-dark(#ffffff, #1d2426); --ink: light-dark(#1b2426, #e6ecea);
+  --soft: light-dark(#566466, #9aa9a8); --line: light-dark(#ccd5d3, #364143);
+  --you: light-dark(#a34a12, #f0a06a); --harness: light-dark(#0b6b62, #5fcabb); --model: light-dark(#6a3fa0, #c0a0ee);
+  --tool: light-dark(#2f5f9e, #8bb8f0); --agent: light-dark(#7a5d00, #dcc05c); --bad: light-dark(#b3261e, #ff9a92);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 1680px; margin: 0 auto; padding: 16px 24px 80px; }
+h1 { font-size: 21px; margin: 0; } h2 { font-size: 16px; margin: 0 0 6px; } h3 { font-size: 14px; margin: 14px 0 4px; }
+p { margin: 0; } .soft { color: var(--soft); }
+button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 13px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--harness); } button:disabled { opacity: .45; cursor: default; }
+button.main { background: var(--harness); border-color: var(--harness); color: var(--page); font-weight: 600; }
+button.link { background: none; border: 0; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+:focus-visible { outline: 2px solid var(--harness); outline-offset: 2px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } header h1 { margin-right: auto; }
+#home { color: inherit; padding: 5px 13px; text-underline-offset: 3px; }
+
+/* ---- start and drop ---- */
+#start { margin: 9vh auto 0; max-width: 620px; padding: 32px; border: 2px dashed var(--line); border-radius: 12px; }
+#start p { margin: 8px 0 14px; } #start div { display: flex; flex-wrap: wrap; gap: 8px; }
+body.dropping #start, body.dropping main { outline: 3px dashed var(--harness); outline-offset: -6px; }
+dialog { width: min(760px, 92vw); border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); padding: 18px; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+textarea { width: 100%; height: 46vh; margin: 8px 0; font: 13px/1.4 var(--mono); color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+#message { margin: 10px 0 0; padding: 7px 12px; border: 1px solid var(--bad); border-radius: 6px; color: var(--bad); }
+
+/* ---- totals ---- */
+#totals { display: flex; flex-wrap: wrap; gap: 4px 30px; margin: 14px 0 10px; }
+#totals b { font-size: 21px; font-variant-numeric: tabular-nums; margin-right: 6px; }
+#hints { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
+#hints li { padding: 4px 12px; border: 1px solid var(--line); border-left: 4px solid var(--bad); background: var(--card); border-radius: 5px; }
+#hints li.tip { border-left-color: var(--harness); }
+
+/* ---- controls ---- */
+#bar { position: sticky; top: 0; z-index: 9; background: var(--page); padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+#tabs { display: flex; gap: 16px; margin-right: 12px; }
+#tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 4px 1px; color: var(--soft); }
+#tabs button[aria-pressed=true] { color: var(--ink); border-color: var(--harness); font-weight: 600; }
+#player { display: contents; } #slider { width: 150px; accent-color: var(--harness); }
+#caption { flex-basis: 100%; min-height: 24px; font-size: 16px; font-weight: 600; }
+
+/* ---- the workflow ---- */
+#view { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 22px; align-items: start; }
+#scroll { overflow-x: auto; } #flow { position: relative; min-width: 800px; padding: 10px 2px 20px; }
+#arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#arrows path { fill: none; stroke: var(--tone); stroke-width: 2; } #arrows path.head { fill: var(--tone); stroke: none; }
+#arrows .fresh path:not(.head) { stroke-dasharray: 1; animation: draw .6s ease-out; } #arrows .fresh .head { animation: appear .2s .5s backwards; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.row { display: grid; grid-template-columns: 82px minmax(0, 1.25fr) 26px minmax(0, 1fr) 172px; gap: 0 8px; align-items: center; }
+.titles { font-size: 13px; color: var(--soft); margin-top: 8px; }
+.name { padding: 3px 7px; text-align: left; line-height: 1.25; background: none; border-color: transparent; position: relative; z-index: 1; }
+.name b { display: block; } .name small { color: var(--soft); font-size: 11.5px; overflow-wrap: anywhere; }
+.parts { display: flex; flex-wrap: wrap; gap: 5px; align-items: stretch; position: relative; z-index: 1; min-width: 0; }
+.parts.few { flex-wrap: nowrap; } .few .part { flex: 0 1 auto; } .few .part.brief { flex-shrink: 0; }
+.parts:not(.few) .part { max-width: max(110px, calc(33.3% - 4px)); }
+.old { display: flex; flex: 0 0 auto; gap: 1px; min-width: 0; overflow: hidden; border-radius: 5px; background: var(--page); }
+.old button { flex: 0 1 9px; min-width: 1px; width: 9px; min-height: 42px; padding: 0; border: 0; border-radius: 2px; background: color-mix(in srgb, var(--tone) 42%, var(--card)); }
+.old button:hover { background: var(--tone); }
+.part { --tone: var(--soft); max-width: 210px; min-width: 62px; padding: 3px 8px; text-align: left; font-size: 13px; line-height: 1.3; border: 1.5px solid color-mix(in srgb, var(--tone) 55%, var(--card)); border-left: 5px solid var(--tone); background: color-mix(in srgb, var(--tone) 11%, var(--card)); }
+.part b, .part span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part b { color: var(--tone); } .part small { color: var(--soft); font-weight: 400; }
+.part.ask { background: var(--tone); border-color: var(--tone); color: var(--page); } .part.ask b, .part.ask small { color: inherit; }
+.you { --tone: var(--you); } .harness { --tone: var(--harness); } .model { --tone: var(--model); } .tool { --tone: var(--tool); } .agent { --tone: var(--agent); } .bad { --tone: var(--bad); }
+[aria-current=true] { outline: 2.5px solid var(--ink); outline-offset: 1px; }
+.to { color: var(--soft); text-align: center; z-index: 1; }
+.stop { align-self: center; font-size: 13px; color: var(--soft); } .stop.bad { color: var(--bad); font-weight: 600; }
+.cost { font-size: 12.5px; font-variant-numeric: tabular-nums; z-index: 1; background: var(--page); }
+.meter { display: flex; height: 12px; margin-bottom: 2px; background: color-mix(in srgb, var(--line) 45%, transparent); border-radius: 3px; overflow: hidden; }
+.meter i, .key { display: block; } .key { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+.read { background: color-mix(in srgb, var(--harness) 38%, var(--card)); } .write { background: var(--harness); } .full { background: var(--ink); } .out { background: var(--model); }
+.group { margin: 26px 46px 10px 46px; padding: 8px 12px 14px; border: 1.5px solid var(--agent); border-radius: 10px; position: relative; }
+.group > .head, .chat > .head { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; position: relative; z-index: 1; }
+.group > .head b { color: var(--agent); } .group > .head button { padding: 1px 9px; font-size: 13px; }
+.chat + .chat { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line); }
+.band { margin-top: 22px; padding: 5px 12px; border-radius: 6px; font-weight: 600; background: var(--harness); color: var(--page); position: relative; z-index: 1; }
+.band.changed { background: var(--bad); }
+.moving .now-in { animation: arrive .55s backwards cubic-bezier(.3, 0, .2, 1); }
+@keyframes arrive { from { opacity: 0; transform: translateX(28px); } } @keyframes appear { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* ---- what is in it ---- */
+#detail { position: sticky; top: 92px; max-height: calc(100vh - 104px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+#detail pre { margin: 8px 0 0; font: 12.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+#detail .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } #detail .tools button { padding: 2px 9px; font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+th, td { padding: 4px 10px 4px 0; text-align: right; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 400; white-space: nowrap; } th:first-child, td:first-child { text-align: left; overflow-wrap: anywhere; }
+td input { width: 72px; font: inherit; text-align: right; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 4px; }
+#numbers { max-width: 1050px; } #numbers section { margin-top: 24px; overflow-x: auto; } #numbers p { max-width: 80ch; margin-bottom: 6px; }
+@media (max-width: 1150px) { #view { grid-template-columns: minmax(0, 1fr); } #detail { position: static; max-height: none; } }
+@media (max-width: 700px) { main { padding: 12px 12px 60px; } #slider { flex: 1 1 90px; width: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Agent viewer</h1>
+    <a id="home" href="../" hidden>All lessons</a>
+    <button id="open">Open JSON files</button>
+    <button id="paste">Paste JSON</button>
+    <button id="example">Example</button>
+    <button id="clear" hidden>Clear</button>
+    <input id="files" type="file" multiple hidden>
+  </header>
+  <p id="message" role="status" hidden></p>
+
+  <section id="start">
+    <h2>See what your agent did, and what it cost</h2>
+    <p>Open the request and response files of the Messages API. Choose all files of one run together, or drop a whole folder here. A response can be one message or a list of stream events.</p>
+    <div><button class="main" id="open2">Open JSON files</button><button id="example2">Look at an example</button></div>
+    <p class="soft" style="margin: 14px 0 0">Everything stays on this computer. The page cannot send anything.</p>
+  </section>
+
+  <div id="loaded" hidden>
+    <div id="totals"></div>
+    <ul id="hints"></ul>
+    <div id="bar">
+      <div id="tabs"><button data-tab="view" aria-pressed="true">Workflow</button><button data-tab="numbers" aria-pressed="false">Tokens</button></div>
+      <div id="player">
+        <button id="restart">Restart</button><button id="back">Back</button><button id="play" class="main">Play</button><button id="next">Next</button>
+        <input id="slider" type="range" min="1" aria-label="Step"><span id="place" class="soft"></span>
+        <button id="all">Show all</button>
+        <p id="caption" aria-live="polite"></p>
+      </div>
+    </div>
+    <div id="view">
+      <div id="scroll"><div id="flow"></div></div>
+      <aside id="detail" aria-label="Details"></aside>
+    </div>
+    <div id="numbers" hidden></div>
+  </div>
+
+  <dialog id="paste-box">
+    <h2>Paste requests and responses</h2>
+    <p class="soft">One after the other is fine: request, response, request, response.</p>
+    <textarea id="pasted" aria-label="JSON" spellcheck="false"></textarea>
+    <button class="main" id="paste-ok">Show it</button> <button id="paste-no">Cancel</button>
+  </dialog>
+</main>
+
+<script>
+'use strict';
+// ---- 1. reading: from any text to a list of requests and responses ----
+
+const EVENTS = new Set(['message_start', 'content_block_start', 'content_block_delta', 'content_block_stop', 'message_delta', 'message_stop', 'ping']);
+const isObject = value => value !== null && typeof value === 'object';
+const isRequest = value => Array.isArray(value.messages) && (value.model !== undefined || value.max_tokens !== undefined);
+const isResponse = value => value.type === 'message' && value.role === 'assistant' && Array.isArray(value.content);
+
+/** Every JSON value in a text. Also works for one value per line, and for a raw stream with "data:" lines. */
+function readJson(text) {
+  try { return [JSON.parse(text)]; } catch { /* More than one value, or other text around them. */ }
+  const found = [];
+  for (let start = 0; start < text.length; start++) {
+    if (text[start] !== '{' && text[start] !== '[') continue;
+    let depth = 0, inText = false, end = start;
+    for (; end < text.length; end++) {
+      const sign = text[end];
+      if (inText) { if (sign === '\\') end++; else if (sign === '"') inText = false; }
+      else if (sign === '"') inText = true;
+      else if (sign === '{' || sign === '[') depth++;
+      else if ((sign === '}' || sign === ']') && --depth === 0) break;
+    }
+    if (depth > 0 || inText) { // It never ends, so it is no JSON. Go on in the next line.
+      const line = text.indexOf('\n', start);
+      if (line < 0) break;
+      start = line;
+      continue;
+    }
+    try { found.push(JSON.parse(text.slice(start, end + 1))); start = end; } catch { /* Only looked like JSON. */ }
+  }
+  return found;
+}
+
+/** Looks for requests, responses and stream events, also inside of other objects, such as {request, response}. */
+function collect(value, into, depth = 0) {
+  if (typeof value === 'string' && depth > 0 && /^\s*(\{|\[|event:|data:)/.test(value)) for (const one of readJson(value)) collect(one, into, depth + 1);
+  if (!isObject(value) || depth > 8) return;
+  if (isRequest(value)) into.push({ request: value });
+  else if (isResponse(value)) into.push({ response: value });
+  else if (EVENTS.has(value.type)) into.push({ event: value });
+  else if (value.type === 'error' && isObject(value.error)) into.push({ event: value });
+  else if (Array.isArray(value)) for (const one of value) collect(one, into, depth + 1);
+  else {
+    const found = [];
+    for (const one of Object.values(value)) collect(one, found, depth + 1);
+    into.push(...found.filter(item => item.request), ...found.filter(item => !item.request));
+  }
+}
+
+/** Puts the events of a stream together to the same message that a call without streaming gives back. */
+function joinStreams(items) {
+  const done = [];
+  let open;
+  const finish = () => {
+    if (!open) return;
+    for (const block of open.content) {
+      if (block?.partial === undefined) continue;
+      try { block.input = JSON.parse(block.partial || '{}'); } catch { block.input = { not_complete: block.partial }; }
+      delete block.partial;
+    }
+    open.content = open.content.filter(Boolean);
+    done.push({ response: open });
+    open = undefined;
+  };
+  for (const item of items) {
+    const event = item.event;
+    if (!event) { if (item.request) finish(); done.push(item); continue; }
+    if (event.type === 'message_start') { finish(); open = structuredClone(event.message); open.content ??= []; open.streamed = true; }
+    else if (event.type === 'error') {
+      if (open) { open.error = event.error; finish(); } else done.push({ response: { type: 'error', content: [], error: event.error } });
+    } else if (!open) continue;
+    else if (event.type === 'content_block_start') open.content[event.index] = structuredClone(event.content_block);
+    else if (event.type === 'content_block_delta') {
+      const block = open.content[event.index] ??= { type: 'text', text: '' }, delta = event.delta;
+      if (delta.type === 'text_delta') block.text = (block.text ?? '') + delta.text;
+      else if (delta.type === 'thinking_delta') block.thinking = (block.thinking ?? '') + delta.thinking;
+      else if (delta.type === 'signature_delta') block.signature = (block.signature ?? '') + delta.signature;
+      else if (delta.type === 'input_json_delta') block.partial = (block.partial ?? '') + delta.partial_json;
+      else if (delta.type === 'compaction_delta') block.content = delta.content;
+      else if (delta.type === 'citations_delta') (block.citations ??= []).push(delta.citation);
+    } else if (event.type === 'message_delta') {
+      Object.assign(open, event.delta);
+      if (event.context_management) open.context_management = event.context_management;
+      // These numbers are totals, so the newest replaces the older one.
+      open.usage = { ...open.usage, ...Object.fromEntries(Object.entries(event.usage ?? {}).filter(([, count]) => count !== null)) };
+    } else if (event.type === 'message_stop') finish();
+  }
+  finish();
+  return done;
+}
+
+/** Reads a file only once, also when more files come later. */
+function itemsOf(source) {
+  if (!source.items) {
+    source.items = [];
+    for (const value of readJson(source.text)) collect(value, source.items);
+    source.text = '';
+  }
+  return source.items;
+}
+
+/** A name without the words that only say what kind of file it is. */
+const bareName = name => name.toLowerCase().replace(/\.\w+$/, '').replace(/requests?|responses?|req|resp?|input|output|body|stream/g, '');
+/** request-001.json and response-001.json have the same key. */
+const pairKey = name => bareName(name).replace(/[^a-z0-9]/g, '');
+/** Numbers and dates tell the order of the files, and then all names have the same form. Random ids have not. */
+const nameForm = name => bareName(name).replace(/\d+/g, '0').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const goesOn = request => request?.thread?.type === 'continue';
+const toolIds = messages => messages.flatMap(blocksOf).filter(block => block.type === 'tool_use').map(block => block.id);
+/** How to find an answer again in a later request, because each request repeats the older answers. */
+function answerKey(content) {
+  const id = content.find(block => block.type === 'tool_use')?.id;
+  return id ?? content.filter(block => block.type === 'text').map(block => block.text).join('\n').trim();
+}
+
+/** @returns calls: {request, response}, one of the two can be missing. left: how many requests are no calls */
+function pair(sources) {
+  const form = nameForm(sources[0]?.name ?? '');
+  const hasOrder = sources.length < 2 || (/\d/.test(form) && sources.every(source => nameForm(source.name) === form));
+  const compare = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+  const sorted = [...sources].sort((a, b) => (hasOrder ? 0 : a.time - b.time) || compare(bareName(a.name), bareName(b.name)) || compare(a.name, b.name));
+  let items = sorted.flatMap(source => joinStreams(itemsOf(source)).map(item => ({ ...item, key: pairKey(source.name), source: source.name })));
+  // A request to count_tokens is no call to the model. It looks the same, but it has no max_tokens.
+  const amount = items.length;
+  if (items.some(item => item.request?.max_tokens !== undefined)) items = items.filter(item => !item.request || item.request.max_tokens !== undefined);
+  items.forEach((item, index) => { item.at = index; });
+  const calls = items.filter(item => item.request), waiting = new Set(items.filter(item => !item.request));
+  const free = () => calls.filter(call => !call.response);
+  const give = (call, one, isGuess = false) => { call.response = one.response; call.isGuess = isGuess; waiting.delete(one); };
+
+  // 1. A later request repeats the answer, and everything that stood before it.
+  const places = new Map();
+  for (const call of calls) {
+    let start = '';
+    call.starts = goesOn(call.request) ? [] : call.request.messages.map(message => {
+      if (message.role === 'assistant') {
+        const key = answerKey(blocksOf(message));
+        if (key) places.set(key, (places.get(key) ?? new Set()).add(start));
+      }
+      return start = hash(start + print(message));
+    });
+  }
+  const isUnique = key => items.filter(item => item.request && item.key === key).length === 1 && items.filter(item => !item.request && item.key === key).length === 1;
+  for (const one of [...waiting]) {
+    const known = places.get(answerKey(one.response.content));
+    if (!known) continue;
+    const fit = free().filter(call => known.has(call.starts.at(-1)));
+    // The same request can come again after an error. Then the answer belongs to the last one.
+    const call = fit.find(({ key }) => key === one.key && isUnique(key)) ?? fit.findLast(({ at }) => at < one.at) ?? fit[0];
+    if (call) give(call, one);
+  }
+  // 2. The names of the files belong together.
+  for (const one of [...waiting]) {
+    const call = isUnique(one.key) && free().find(({ key }) => key === one.key);
+    if (call) give(call, one);
+  }
+  // 3. The later request changed an old message. The tool calls before the answer are still the same.
+  for (const one of [...waiting]) {
+    const id = one.response.content.find(block => block.type === 'tool_use')?.id;
+    const later = id && calls.find(({ request }) => toolIds(request.messages).includes(id));
+    if (!later || goesOn(later.request)) continue;
+    const before = later.request.messages.slice(0, later.request.messages.findIndex(message => toolIds([message]).includes(id)));
+    const fit = free().filter(({ request }) => !goesOn(request) && request.messages.length === before.length && toolIds(request.messages).join() === toolIds(before).join());
+    if (fit.length === 1) give(fit[0], one);
+  }
+  // 4. What is left can only go by the order. This is a guess when more than one request fits.
+  const isLast = waiting.size === 1 && free().length === 1;
+  while (waiting.size) {
+    const open = free(), [first, ...others] = waiting;
+    const next = open.find(({ at }) => at > first.at)?.at ?? Infinity;
+    const group = [first, ...others.filter(({ at }) => at < next)];
+    const before = open.filter(({ at }) => at < first.at);
+    const near = before.length ? before.slice(-group.length) : open.slice(0, 1);
+    group.forEach((one, index) => {
+      if (near[index]) give(near[index], one, !isLast && !(hasOrder && before.length === 1 && group.length === 1));
+      else if (!free().length) { calls.push({ response: one.response, source: one.source, starts: [] }); waiting.delete(one); }
+    });
+  }
+  return { calls: sortCalls(calls, hasOrder), left: amount - items.length };
+}
+
+/** Puts each call after the calls that it needs. Good file names have this order already. */
+function sortCalls(calls, hasOrder) {
+  const byStart = new Map(), byAnswer = new Map(), byTool = new Map(), ends = [];
+  for (const call of calls) {
+    const { response, starts } = call, content = response?.content ?? [];
+    if (starts.length && !byStart.has(starts.at(-1))) byStart.set(starts.at(-1), call);
+    if (response?.id) byAnswer.set(response.id, call);
+    for (const block of content) if (block.type === 'tool_use') byTool.set(block.id, { call, block });
+    const text = squeeze(plainText(content.filter(block => block.type === 'text')));
+    if (text.length >= 20 && !content.some(block => block.type === 'tool_use')) ends.push({ call, text });
+  }
+  const needs = new Map();
+  for (const call of calls) {
+    const found = new Set(), { request, starts } = call, messages = request?.messages ?? [];
+    needs.set(call, found);
+    found.add(byAnswer.get(request?.thread?.previous_message_id));
+    for (const message of messages) for (const block of blocksOf(message)) found.add(byTool.get(block.id ?? block.tool_use_id)?.call);
+    if (hasOrder || !messages.length) continue;
+    found.add(byStart.get(starts.slice(0, -1).findLast(start => byStart.has(start))));
+    const opening = plainText(messages[0].content), news = squeeze(plainText(messages.at(-1).content));
+    if (messages.length < 3) for (const { call: from, block } of byTool.values()) if (strings(block.input).some(text => isTask(text, block.name) && opening.includes(text.trim()))) found.add(from);
+    for (const end of ends) if (news.includes(end.text)) found.add(end.call);
+  }
+  const sorted = new Set(), seen = new Set();
+  const put = call => {
+    if (!call || seen.has(call)) return;
+    seen.add(call);
+    [...needs.get(call)].sort((a, b) => calls.indexOf(a) - calls.indexOf(b)).forEach(put);
+    sorted.add(call);
+  };
+  calls.forEach(put);
+  return [...sorted];
+}
+
+// ---- 2. understanding: which call belongs to which agent, and what was new in it ----
+
+const blocksOf = message => (typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : message.content ?? []);
+const withoutMarks = (key, value) => (key === 'cache_control' ? undefined : value);
+/** A short number for a long text, only to compare. */
+function hash(text) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  return `${text.length}.${a >>> 0}.${b >>> 0}`;
+}
+/** An answer and its copy in a later request can differ in the order of the fields, or in fields that do not matter. */
+function plainBlock({ type, ...block }) {
+  if (type === 'text') return [type, block.text];
+  if (type === 'thinking') return [type, block.signature ?? block.thinking];
+  if (type === 'tool_use') return [type, block.id, block.name, block.input];
+  if (type === 'tool_result') return [type, block.tool_use_id, !!block.is_error, typeof block.content === 'string' ? [[ 'text', block.content ]] : (block.content ?? []).map(plainBlock)];
+  return [type, ...Object.keys(block).filter(key => key !== 'cache_control').sort().map(key => [key, block[key]])];
+}
+const prints = new WeakMap();
+function print(message) {
+  if (!prints.has(message)) prints.set(message, hash(message.role + JSON.stringify(blocksOf(message).map(plainBlock))));
+  return prints.get(message);
+}
+/** Every request repeats the old messages. Here they become the same object again, so each one is measured only once. */
+const twins = new Map();
+function twin(message) {
+  const key = print(message);
+  if (!twins.has(key)) twins.set(key, { role: message.role, content: blocksOf(message) });
+  return twins.get(key);
+}
+const plainText = content => (typeof content === 'string' ? content : (content ?? []).map(block => block.text ?? (block.content ? plainText(block.content) : '')).join('\n'));
+/** Claude Code puts a line for billing before the rules. It differs in each call, and the cache ignores it. */
+const isBilling = block => /^x-anthropic-billing-header/.test(block.text ?? '');
+const systemText = request => (Array.isArray(request.system) ? plainText(request.system.filter(block => !isBilling(block))) : request.system ?? '');
+/** Without spaces and line breaks, because a harness can indent the text of an agent. */
+const squeeze = text => text.replace(/\s+/g, '');
+/** Can this text from a tool call be the task of an agent? Short ones, such as a path, stand in many places. */
+const isTask = (text, tool) => text.length >= (looksLikeAgent(tool) ? 15 : 40);
+const strings = value => (typeof value === 'string' ? [value] : isObject(value) ? Object.values(value).flatMap(strings) : []);
+
+/** Without what the model does not read, or what would distort the size. */
+const LEFT_OUT = new Set(['cache_control', 'signature', 'encrypted_content']);
+const sizes = new WeakMap();
+function size(value) {
+  if (!isObject(value)) return measureText(value);
+  if (!sizes.has(value)) sizes.set(value, measureText(value));
+  return sizes.get(value);
+}
+const measureText = value => JSON.stringify(value, (key, one) => (LEFT_OUT.has(key) ? undefined : key === 'data' && typeof one === 'string' && one.length > 2000 ? 'x'.repeat(5000) : one))?.length ?? 0;
+
+/**
+ * With message threads, a request sends only the new messages and names the answer before it. The server knows the rest.
+ * This puts the whole conversation together again, as the model reads it. The file itself stays in call.file.
+ */
+function joinThreads(calls) {
+  const byAnswer = new Map(calls.filter(call => call.response?.id).map(call => [call.response.id, call]));
+  const join = call => {
+    if (call.file) return;
+    const request = call.file = call.request;
+    if (request?.thread?.type !== 'continue') return;
+    const before = byAnswer.get(request.thread.previous_message_id);
+    if (!before?.request || before === call) { call.isLost = true; return; }
+    join(before);
+    call.isThread = true;
+    call.request = { ...request, tools: before.request.tools, system: before.request.system, messages: [...before.request.messages, { role: 'assistant', content: before.response.content }, ...request.messages] };
+  };
+  calls.forEach(join);
+}
+
+function understand(calls) {
+  const lanes = [], toolCalls = new Map();
+  twins.clear();
+  joinThreads(calls);
+  calls.forEach((call, index) => {
+    call.number = index + 1;
+    call.request ??= { messages: [], missing: true };
+    const messages = call.messages = call.request.messages.map(twin);
+    call.prints = call.request.messages.map(print);
+    call.tools = hash(JSON.stringify(call.request.tools ?? [], withoutMarks));
+    call.rules = hash(systemText(call.request));
+
+    // Does it go on with an older conversation? Then the messages at the start are the same.
+    const sameStart = lane => { const { prints } = lane.calls.at(-1); let same = 0; while (same < call.prints.length && call.prints[same] === prints[same]) same++; return same; };
+    let best, shared = 0, fits = false;
+    for (const lane of lanes) {
+      const same = sameStart(lane);
+      if (!same || same < shared) continue;
+      // Two agents can have the same task. Then the next message tells whose answer it is.
+      const key = answerKey(lane.calls.at(-1).answer), next = messages[same];
+      const isNext = !!key && next?.role === 'assistant' && answerKey(next.content) === key;
+      if (same === shared && fits && !isNext) continue;
+      best = lane; shared = same; fits = isNext;
+    }
+    // Is it a helper? Then its task stands in a tool call of another agent.
+    const findStarter = (text, other) => {
+      let longest = 0, starter;
+      for (const { block, from, child } of toolCalls.values()) {
+        if (child || !from || from.lane === other) continue;
+        for (const task of strings(block.input)) if (isTask(task, block.name) && task.length > longest && text.includes(task.trim())) { longest = task.length; starter = { id: block.id, from }; }
+      }
+      return starter;
+    };
+    // The same start again, but the first one has its answer: a second helper with the same task.
+    if (best && shared === messages.length && best.calls.at(-1).answer.length) {
+      call.starter = findStarter(plainText(messages[0].content), best);
+      if (call.starter) best = undefined;
+    }
+    // A harness can change old messages, such as a note that always moves to the end. The ids of the tool calls stay.
+    const own = toolCalls.get(toolIds(messages).at(-1))?.from?.lane;
+    if (best && own && own !== best && shared < best.calls.at(-1).prints.length) { best = own; shared = sameStart(own); }
+    const goOn = () => {
+      const last = best.calls.at(-1);
+      if (shared === last.prints.length) {
+        call.kind = 'goes on';
+        call.old = shared + (messages[shared]?.role === 'assistant' ? 1 : 0);
+      } else if (shared === messages.length) { call.kind = 'back'; call.old = shared; }
+      else { call.kind = 'changed'; call.changedAt = shared; call.old = Math.min(last.prints.length + (messages[last.prints.length]?.role === 'assistant' ? 1 : 0), messages.length); }
+    };
+    if (best) {
+      goOn();
+      // A new conversation that only starts with the same words, such as two helpers with the same instructions.
+      if (call.kind === 'changed' && shared <= 1 && messages.length <= 2) best = undefined;
+    }
+    const opening = messages.slice(0, 3).map(message => plainText(message.content)).join('\n');
+    if (!best && !own) call.starter ??= findStarter(opening);
+    if (!best && !call.starter) {
+      // Is it a new start from a summary? Then the last answer of the old conversation stands in it.
+      best = lanes.findLast(lane => {
+        const answer = lane.calls.at(-1).response?.content ?? [];
+        return answer.some(block => {
+          const text = block.type === 'compaction' ? block.content : block.type === 'text' ? block.text : '';
+          return text?.length >= 40 && (opening.includes(text.trim()) || opening.includes(text.trim().slice(0, 200)));
+        });
+      });
+      if (best) { call.kind = 'summary'; call.old = 0; }
+      else if (own) { best = own; shared = sameStart(own); goOn(); }
+    }
+    if (!best) {
+      best = { calls: [], parent: call.starter };
+      if (call.starter) toolCalls.get(call.starter.id).child = best;
+      lanes.push(best);
+      call.kind = 'start';
+      call.old = 0;
+    }
+    call.before = best.calls.at(-1);
+    call.lane = best;
+    best.calls.push(call);
+
+    call.answer = call.response?.content ?? [];
+    for (const block of call.answer) if (block.type === 'tool_use') toolCalls.set(block.id, { block, from: call });
+  });
+
+  // Without a response file, the next request still shows what the answer was.
+  for (const call of calls) {
+    const next = call.lane.calls[call.lane.calls.indexOf(call) + 1];
+    const said = next?.request.messages[call.request.messages.length];
+    if (call.response || next?.kind !== 'goes on' || said?.role !== 'assistant') continue;
+    call.answer = blocksOf(said);
+    call.borrowed = true;
+    for (const block of call.answer) if (block.type === 'tool_use') toolCalls.set(block.id, { block, from: call });
+  }
+  // Tool calls that are only known from the history of the first request.
+  for (const { messages } of calls) for (const message of messages) for (const block of blocksOf(message)) {
+    if (block.type === 'tool_use' && !toolCalls.has(block.id)) toolCalls.set(block.id, { block });
+  }
+  // The task of an agent can be written anew by the harness. Then its last answer in the result of the tool call links the two.
+  const results = new Map();
+  for (const { messages } of calls) for (const message of messages) for (const block of blocksOf(message)) {
+    if (block.type === 'tool_result' && !results.has(block.tool_use_id)) results.set(block.tool_use_id, squeeze(plainText(block.content)));
+  }
+  const isInside = (lane, other) => !!lane && (lane === other || isInside(lane.parent?.from.lane, other));
+  for (const lane of lanes) {
+    if (lane.parent) continue;
+    const answer = squeeze(plainText(lane.calls.at(-1).answer.filter(block => block.type === 'text')));
+    for (const [id, one] of toolCalls) {
+      if (one.child || !one.from || one.from.number > lane.calls[0].number || isInside(one.from.lane, lane)) continue;
+      if (answer.length < (looksLikeAgent(one.block.name) ? 12 : 40) || !results.get(id)?.includes(answer)) continue;
+      lane.parent = { id, from: one.from };
+      one.child = lane;
+      break;
+    }
+  }
+  let helper = 0, chat = 0;
+  for (const lane of lanes) {
+    const { block } = toolCalls.get(lane.parent?.id) ?? {};
+    const first = lane.calls[0].request.messages.find(message => message.role === 'user');
+    const words = first ? blocksOf(first).filter(one => one.type === 'text' && !isNote(one.text)).at(-1)?.text : undefined;
+    lane.name = lane.parent ? `Agent ${++helper}` : `Conversation ${++chat}`;
+    lane.about = short(String(block?.input?.title ?? block?.input?.description ?? words ?? 'The request is missing').replace(/<\/?[\w-]+( [^<>]*)?>/g, ' '), 90);
+  }
+  for (const call of calls) measure(call);
+  return { calls, lanes, toolCalls };
+}
+
+// ---- 3. counting: tokens and dollars ----
+
+/** Dollars per million tokens: input, saved for 5 minutes, saved for 1 hour, from the cache, output.
+    From platform.claude.com/docs/en/about-claude/pricing, December 28, 2026. */
+const PRICES = {
+  'fable-5-2': [8, 10, 16, 0.2, 40], 'mythos-5-2': [8, 10, 16, 0.2, 40], 'fable-5-1': [10, 12.5, 20, 0.25, 50], 'mythos-5-1': [10, 12.5, 20, 0.25, 50],
+  'fable-5': [10, 12.5, 20, 1, 50], 'mythos-5': [10, 12.5, 20, 1, 50],
+  'opus-5-6': [4, 5, 8, 0.2, 20], 'opus-5-5': [4, 5, 8, 0.2, 20], 'opus-5': [5, 6.25, 10, 0.5, 25], 'opus-4-8': [5, 6.25, 10, 0.5, 25],
+  'opus-4-7': [5, 6.25, 10, 0.5, 25], 'opus-4-6': [5, 6.25, 10, 0.5, 25], 'opus-4-5': [5, 6.25, 10, 0.5, 25], 'opus-4-1': [15, 18.75, 30, 1.5, 75], 'opus-4': [15, 18.75, 30, 1.5, 75],
+  'sonnet-5-6': [2, 2.5, 4, 0.1, 10], 'sonnet-5-5': [2, 2.5, 4, 0.1, 10], 'sonnet-5': [2, 2.5, 4, 0.2, 10], 'sonnet-4-6': [3, 3.75, 6, 0.3, 15],
+  'sonnet-4-5': [3, 3.75, 6, 0.3, 15], 'sonnet-4': [3, 3.75, 6, 0.3, 15],
+  'haiku-5-5': [0.1, 0.125, 0.2, 0.01, 0.5], 'haiku-4-5': [1, 1.25, 2, 0.1, 5],
+};
+const LONG_HAIKU = [0.5, 0.625, 1, 0.05, 2.5]; // Haiku 5.5, for prompts over 100,000 tokens
+const FAST = { 'fable-5-2': 2, 'mythos-5-2': 2, 'opus-5-6': 2, 'opus-5-5': 2, 'opus-5': 2 };
+const ONLY_GLOBAL = /-4(-[015])?$/; // Too old for the "us" price
+let ownPrices = {};
+try { ownPrices = JSON.parse(localStorage.getItem('agent-viewer-prices')) ?? {}; } catch { /* Then they only last until the page closes. */ }
+
+function priceName(model = '') {
+  const name = model.toLowerCase().replaceAll('.', '-');
+  return Object.keys(PRICES).find(key => new RegExp(`${key}(?!-?\\d{1,2}(?!\\d))`).test(name));
+}
+
+function dollars(part, model, usage) {
+  const name = priceName(model);
+  const input = part.full + part.write + part.read;
+  const price = ownPrices[model] ?? (name === 'haiku-5-5' && input > 100_000 ? LONG_HAIKU : PRICES[name]);
+  if (!price) return undefined;
+  let times = 1;
+  if (!ownPrices[model]) {
+    if (usage.speed === 'fast') times *= FAST[name] ?? 1;
+    if (usage.service_tier === 'batch') times *= 0.5;
+    if (usage.inference_geo === 'us' && !ONLY_GLOBAL.test(name)) times *= 1.1;
+  }
+  return times * (part.full * price[0] + (part.write - part.write1h) * price[1] + part.write1h * price[2] + part.read * price[3] + part.out * price[4]) / 1e6;
+}
+
+const countOf = usage => ({
+  full: usage.input_tokens ?? 0, write: usage.cache_creation_input_tokens ?? 0, write1h: usage.cache_creation?.ephemeral_1h_input_tokens ?? 0,
+  read: usage.cache_read_input_tokens ?? 0, out: usage.output_tokens ?? 0,
+});
+const inputOf = part => part.full + part.write + part.read;
+function add(parts) {
+  const sum = { full: 0, write: 0, write1h: 0, read: 0, out: 0 };
+  for (const part of parts) for (const key in sum) sum[key] += part[key];
+  return sum;
+}
+
+function measure(call) {
+  const usage = call.response?.usage;
+  const { request } = call;
+  call.model = call.response?.model ?? request.model ?? 'unknown model';
+  call.letters = size(request.tools) + size(request.system) + call.messages.reduce((sum, message) => sum + size(message), 0);
+  call.tokens = undefined;
+  call.dollars = undefined;
+  if (usage) {
+    // With a summary on the server, the numbers on top are not everything. The list has all parts that are billed.
+    const list = usage.iterations?.length ? usage.iterations : [usage];
+    call.tokens = add(list.map(countOf));
+    const prices = list.map(one => dollars(countOf(one), one.model ?? call.model, usage));
+    const searches = (usage.server_tool_use?.web_search_requests ?? 0) * 0.01;
+    call.dollars = prices.includes(undefined) ? undefined : prices.reduce((a, b) => a + b, searches);
+    call.context = inputOf(countOf(list.findLast(one => one.type !== 'compaction') ?? list.at(-1)));
+  }
+  // The API only tells the size of a whole request. A single part is an estimate from its length.
+  call.perLetter = call.context && call.letters ? Math.min(1, call.context / call.letters) : 1 / 3.5;
+}
+
+// ---- 4. words ----
+
+const number = value => Math.round(value).toLocaleString('en-US');
+const brief = value => (value < 1000 ? number(value) : value < 1e6 ? `${(value / 1000).toFixed(value < 1e4 ? 1 : 0)}k` : `${(value / 1e6).toFixed(2)}M`);
+const money = value => (value === undefined ? 'no price' : value === 0 ? '$0' : value < 0.0001 ? 'under $0.0001' : `$${value.toFixed(value < 0.1 ? 4 : 2)}`);
+const count = (amount, word) => `${number(amount)} ${word}${amount === 1 ? '' : 's'}`;
+const short = (text, length = 60) => { const line = String(text).slice(0, 1000).replace(/\s+/g, ' ').trim(); return line.length > length ? `${line.slice(0, length - 1)}…` : line; };
+const isNote = (text = '') => /^\s*<system-reminder/.test(text);
+/** What a tool call is about. */
+function subject(input) {
+  if (!isObject(input)) return '';
+  const best = ['title', 'command', 'file_path', 'path', 'pattern', 'query', 'url', 'description', 'prompt', 'task'].find(key => typeof input[key] === 'string');
+  // The end of a path says more than its start.
+  if (/path$/.test(best) && input[best].length > 24) return `…/${short(input[best].split(/[\\/]/).at(-1), 50)}`;
+  return short(best ? input[best] : strings(input)[0] ?? '', 60);
+}
+const looksLikeAgent = name => /^((start|run|spawn|launch|create|call|invoke|use|new)[_-]?)?(sub[_-]?)?agent$|^(task|delegate)$/i.test(name ?? '');
+
+const STOPS = {
+  end_turn: ['Done', 'The model finished its answer.'], tool_use: ['', 'The model waits for the result of a tool.'],
+  max_tokens: ['Cut off: max_tokens', 'The answer reached the limit max_tokens, so its end is missing.', true],
+  stop_sequence: ['Stopped at a stop word', 'The model wrote one of your stop sequences.'],
+  pause_turn: ['Paused', 'The server paused a long turn. Send the answer back to go on.'],
+  refusal: ['Refused', 'The model declined to answer. The reason is in stop_details.', true],
+  model_context_window_exceeded: ['Context is full', 'The conversation does not fit into the model any more.', true],
+  schema_enforcement_failed: ['Wrong format', 'The answer does not fit your schema. Do not use it.', true],
+  compaction: ['Summary written', 'The server stopped after it wrote the summary.'],
+};
+
+/** @returns look: who it comes from (the color), name, about: the second line */
+function describe(block, role, toolCalls) {
+  const { type } = block;
+  if (type === 'tool_use') {
+    const isAgent = toolCalls.get(block.id)?.child || looksLikeAgent(block.name);
+    return { look: `${isAgent ? 'agent' : 'tool'} ask`, name: isAgent ? 'Start agent' : block.name, about: subject(block.input) };
+  }
+  if (type === 'tool_result') {
+    const asked = toolCalls.get(block.tool_use_id);
+    const text = plainText(block.content).trim();
+    const isAgent = asked?.child || looksLikeAgent(asked?.block.name);
+    const name = isAgent ? 'Agent' : asked?.block.name ?? 'tool';
+    return { look: block.is_error ? 'bad' : isAgent ? 'agent' : 'tool', name: block.is_error ? `Error: ${name}` : `Result: ${name}`, about: short(text || 'empty', 50) };
+  }
+  if (type === 'compaction') return { look: 'harness ask', name: 'Summary', about: short(block.content ?? 'No summary came back', 50) };
+  if (type === 'thinking' || type === 'redacted_thinking') return { look: 'model', name: 'Thinks', about: short(block.thinking || 'text is hidden', 50) };
+  if (type === 'server_tool_use' || type === 'mcp_tool_use') return { look: 'tool', name: `${block.name} (server)`, about: subject(block.input) };
+  if (/_tool_result$/.test(type)) return { look: block.content?.error_code || block.is_error ? 'bad' : 'tool', name: 'Server result', about: Array.isArray(block.content) ? count(block.content.length, 'part') : block.content?.error_code ?? '' };
+  if (type === 'fallback') return { look: 'harness', name: 'Other model', about: `${block.from?.model ?? ''} → ${block.to?.model ?? ''}` };
+  if (type === 'text') {
+    if (role === 'assistant') return { look: 'model', name: 'Says', about: short(block.text, 50) };
+    if (role === 'system' || isNote(block.text)) return { look: 'harness', name: 'Note', about: short(block.text.replace(/<\/?system-reminder[^>]*>/g, ''), 50) };
+    return { look: 'you', name: 'User', about: short(block.text, 50) };
+  }
+  if (type === 'tool_addition') return { look: 'harness', name: 'New tool', about: short(block.tool?.definition?.name ?? block.tool?.name ?? '', 50) };
+  return { look: role === 'assistant' ? 'model' : role === 'system' ? 'harness' : 'you', name: type, about: short(block.title ?? block.source?.media_type ?? '', 40) };
+}
+
+/** Everything that a call sent, in the order in which the model reads it. */
+function partsOf(call, toolCalls) {
+  const { tools, system } = call.request, { messages } = call;
+  const isOld = call.kind !== 'start';
+  const parts = [];
+  const put = (part) => parts.push({ ...part, call, tokens: Math.round(size(part.value) * call.perLetter) });
+  if (tools?.length) put({ look: 'harness', name: 'Tools', about: count(tools.length, 'tool'), value: tools, isOld: isOld && call.tools === call.before?.tools, wasChanged: isOld && call.tools !== call.before?.tools });
+  if (system) put({ look: 'harness', name: 'Rules', about: short(systemText(call.request), 50), value: system, isOld: isOld && call.rules === call.before?.rules, wasChanged: isOld && call.rules !== call.before?.rules });
+  const written = call.kind === 'summary' ? call.before.answer.filter(block => block.type === 'text').map(block => block.text.trim().slice(0, 200)).filter(Boolean) : [];
+  messages.forEach((message, index) => {
+    for (const block of blocksOf(message)) put({ ...describe(block, message.role, toolCalls), ...(written.some(text => block.text?.includes(text)) ? { look: 'harness', name: 'Summary' } : {}), value: block, isOld: index < call.old && index !== call.changedAt, wasChanged: index === call.changedAt });
+  });
+  return parts;
+}
+
+function answerParts(call, toolCalls) {
+  const hidden = call.response?.usage?.output_tokens_details?.thinking_tokens;
+  const thinks = call.answer.filter(block => block.type === 'thinking').length;
+  const others = call.answer.filter(block => block.type !== 'thinking');
+  const letters = others.reduce((sum, block) => sum + size(block), 0);
+  const rest = call.tokens && hidden !== undefined ? call.tokens.out - hidden : undefined;
+  return call.answer.map(block => ({
+    ...describe(block, 'assistant', toolCalls), value: block, call, isAnswer: true,
+    tokens: Math.round(block.type === 'thinking' && hidden !== undefined ? hidden / thinks : rest !== undefined ? rest * size(block) / letters : size(block) * call.perLetter),
+  }));
+}
+
+/** Why the model declined, as far as the API tells it. */
+const refusal = ({ stop_details: about } = {}) => [about?.category && `Category: ${about.category}.`, about?.explanation && short(about.explanation, 160)].filter(Boolean).join(' ');
+const list = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+
+function sentence(call, isAnswer) {
+  const who = call.lane.parent ? `${call.lane.name}, call ${call.number}` : `Call ${call.number}`;
+  if (!isAnswer) {
+    if (call.request.missing) return `${who}: the request is missing. Only the answer is known.`;
+    if (call.kind === 'start') return `${who}: ${call.lane.parent ? 'a helper starts with its own empty conversation' : 'a new conversation starts'}.`;
+    if (call.kind === 'summary') return `${who}: the conversation starts again from a summary.`;
+    if (call.kind === 'back') return `${who}: the conversation goes back to an earlier point.`;
+    const amounts = new Map();
+    for (const part of call.sent) if (!part.isOld) amounts.set(part.name, (amounts.get(part.name) ?? 0) + 1);
+    const words = { Tools: () => 'a different list of tools', Rules: () => 'different rules', User: n => (n === 1 ? 'a new message' : `${n} new messages`), Note: n => (n === 1 ? 'a note' : `${n} notes`), 'New tool': n => (n === 1 ? 'a new tool' : `${n} new tools`), 'Agent report': () => 'the report of the agent' };
+    const names = [...amounts].map(([name, n]) => words[name]?.(n) ?? name.replace(/^Result: (.*)/, n === 1 ? 'the result of $1' : `${n} results of $1`).replace(/^Error: (.*)/, n === 1 ? 'an error from $1' : `${n} errors from $1`));
+    const news = list(names.length > 4 ? [...names.slice(0, 3), 'more'] : names) || 'nothing new';
+    return call.isThread ? `${who} sends only what is new: ${news}. The server adds the rest.` : `${who} sends everything again, with ${news}.`;
+  }
+  if (call.response?.error) return `${who} failed: ${short(call.response.error.message, 100)}`;
+  if (call.response?.stop_reason === 'refusal') return `The model declined to answer. ${refusal(call.response)}`.trim();
+  const asks = call.answer.filter(block => block.type === 'tool_use');
+  const agents = call.said.filter(part => part.look === 'agent ask');
+  if (call.answer.some(block => block.type === 'compaction')) return 'The server writes a summary of the conversation.';
+  if (agents.length === asks.length && agents.length) return `The model starts ${agents.length === 1 ? 'an agent' : `${agents.length} agents`}: ${list(agents.map(part => part.about))}.`;
+  if (asks.length) return `The model asks for ${asks.length === 1 ? 'a tool' : `${asks.length} tools`}: ${list(asks.slice(0, 4).map(block => `${block.name} ${short(subject(block.input), 40)}`.trim()))}${asks.length > 4 ? ' and more' : ''}.`;
+  const [, meaning] = STOPS[call.response?.stop_reason] ?? [];
+  if (!call.answer.length) return !call.response ? 'There is no answer in the files.' : call.response.stop_reason === 'end_turn' || !meaning ? 'The answer is empty.' : meaning;
+  return meaning ?? 'The model answers.';
+}
+
+// ---- 5. hints: what is worth a look ----
+
+function findHints({ calls, lanes, toolCalls, left }) {
+  const hints = [];
+  const hint = (call, text, isTip = false) => hints.push({ call, text, isTip });
+  for (const call of calls) {
+    const { before, response } = call;
+    if (call.isLost) hint(call, `Call ${call.number} goes on with a thread, but the call before it is not in the files. So its older messages are missing.`);
+    if (response?.error) hint(call, `Call ${call.number} failed: ${short(response.error.message, 100)}`);
+    const stop = STOPS[response?.stop_reason];
+    // One token is not an accident. Programs do this to check their limits or to fill the cache.
+    if (stop?.[2] && !(response.stop_reason === 'max_tokens' && call.request.max_tokens <= 1)) hint(call, `Call ${call.number}: ${response.stop_reason === 'refusal' && refusal(response) ? `The model declined to answer. ${refusal(response)}` : stop[1]}`);
+    for (const edit of response?.context_management?.applied_edits ?? []) if (edit.cleared_input_tokens) hint(call, `Call ${call.number}: the server removed about ${brief(edit.cleared_input_tokens)} tokens of old content.`, true);
+    if (!before?.tokens || !call.tokens || call.kind === 'summary') continue;
+    const saved = before.tokens.read + before.tokens.write;
+    if (saved < 1000 || call.tokens.read >= saved / 2) continue;
+    const why = call.model !== before.model ? 'the model is another one'
+      : call.tools !== before.tools ? 'the list of tools is different'
+      : call.rules !== before.rules ? 'the rules (system prompt) are different'
+      : call.kind === 'changed' ? 'an old message was changed'
+      : 'nothing in the text changed, so maybe too much time passed';
+    hint(call, `Call ${call.number} lost the cache: ${why}. ${brief(call.tokens.write + call.tokens.full)} tokens were paid as new.`);
+  }
+  for (const lane of lanes) {
+    const known = lane.calls.filter(call => call.tokens);
+    if (known.length > 2 && known.every(call => call.tokens.read === 0) && known.at(-1).context > 2000) hint(known.at(-1), `${lane.name}: nothing comes from the cache. Every call pays the full price for the whole conversation.`);
+  }
+  const same = new Map();
+  for (const { block, from } of toolCalls.values()) if (from) {
+    const key = `${from.lane.name}${block.name}${JSON.stringify(block.input)}`;
+    same.set(key, [...(same.get(key) ?? []), { block, from }]);
+  }
+  for (const group of same.values()) if (group.length > 2) hint(group.at(-1).from, `The same tool call came ${group.length} times: ${group[0].block.name} ${subject(group[0].block.input)}`);
+  const guesses = calls.filter(call => call.isGuess);
+  if (guesses.length) hint(guesses[0], `The files do not tell which response belongs to which request in ${guesses.length > 8 ? `${guesses.length} calls` : `${guesses.length === 1 ? 'call' : 'calls'} ${list(guesses.map(call => call.number))}`}. This is a guess, so the answers and tokens there can be wrong. Names such as request-001 and response-001 help.`);
+  if (left) hint(calls[0], `${left === 1 ? 'One request only counts' : `${left} requests only count`} tokens (count_tokens). ${left === 1 ? 'It is' : 'They are'} no call to the model and not shown.`, true);
+  const missing = calls.filter(call => !call.tokens && !call.response?.error).length;
+  if (missing) hint(calls.find(call => !call.tokens), `${count(missing, 'call')} without token numbers, because the response is missing. The totals are too low.`);
+  return hints;
+}
+
+// ---- 6. the picture ----
+
+const byId = id => document.getElementById(id);
+function element(tag, className, ...children) {
+  const made = document.createElement(tag);
+  if (className) made.className = className;
+  made.append(...children.filter(child => child !== undefined));
+  return made;
+}
+function click(className, action, ...children) {
+  const button = element('button', className, ...children);
+  button.type = 'button';
+  button.onclick = action;
+  return button;
+}
+
+let trace;          // what understand() found out
+let steps = [];     // {call, isAnswer}: two for each call
+let now = 0;        // the step on the screen
+let isAll = true;   // everything is visible, no matter which step
+let playing = false, timer, moving = false;
+const closed = new Set(); // agents whose calls are folded
+let arrows = [];
+
+function drawPart(part) {
+  const more = part.wasChanged ? 'changed! ' : '';
+  const button = click(`part ${part.wasChanged ? 'bad' : part.look} ${Math.max(part.name.length, part.about.length) < 15 ? 'brief' : ''}`, () => select(part, button), element('b', '', part.name), element('span', '', part.about || ' '), element('small', '', `${more}≈ ${brief(part.tokens)}`));
+  button.title = `${part.name}: ${part.about}`;
+  part.element = button;
+  return button;
+}
+
+function drawMeter({ tokens }, most) {
+  const meter = element('div', 'meter');
+  for (const key of ['read', 'write', 'full', 'out']) {
+    const piece = element('i', key);
+    piece.style.width = `${(100 * tokens[key]) / most}%`;
+    meter.append(piece);
+  }
+  return meter;
+}
+
+function drawCall(call, most) {
+  const row = element('div', 'row');
+  const old = call.sent.filter(part => part.isOld), fresh = call.sent.filter(part => !part.isOld);
+  const sent = element('div', 'parts');
+  // In a long conversation, one bar stands for a few parts. It has the color of the biggest one.
+  const some = Math.ceil(old.length / 80);
+  const drawOld = run => {
+    const bars = Array.from({ length: Math.ceil(run.length / some) }, (_, index) => run.slice(index * some, (index + 1) * some));
+    const strip = element('div', 'old', ...bars.map(parts => {
+      const part = parts.reduce((a, b) => (b.tokens > a.tokens ? b : a));
+      const bar = click(part.look.split(' ')[0], () => select(part, bar));
+      bar.title = `${part.name}: ${part.about} (sent before${parts.length > 1 ? `, with ${parts.length - 1} smaller next to it` : ''})`;
+      bar.setAttribute('aria-label', bar.title);
+      if (old.length > 40) bar.tabIndex = -1; // The list of the call has them too.
+      return bar;
+    }));
+    strip.style.maxWidth = `max(9px, ${(45 * run.length) / old.length}%)`; // All strips of a row share the same space.
+    return strip;
+  };
+  // Everything stands in the order in which it was sent. So a changed part is between the bars, and not at the end.
+  let run = [];
+  for (const part of [...call.sent, undefined]) {
+    if (part?.isOld) { run.push(part); continue; }
+    if (run.length) sent.append(drawOld(run));
+    run = [];
+    if (part) sent.append(drawPart(part));
+  }
+  sent.classList.toggle('few', fresh.length < 4);
+  if (call.request.missing) sent.append(element('span', 'stop', 'The request is missing'));
+
+  const said = element('div', `parts ${call.said.length < 4 ? 'few' : ''}`, ...call.said.map(drawPart));
+  const stop = STOPS[call.response?.stop_reason] ?? [call.response?.stop_reason ?? ''];
+  if (call.response?.error) said.append(element('span', 'stop bad', `Failed: ${short(call.response.error.message ?? call.response.error.type, 90)}`));
+  else if (!call.response && !call.answer.length) said.append(element('span', 'stop', 'No answer in the files'));
+  else if (!call.answer.length && !stop[2]) said.append(element('span', 'stop', 'Empty answer'));
+  else if (stop[0]) said.append(element('span', `stop ${stop[2] ? 'bad' : ''}`, stop[0]));
+
+  const cost = element('div', 'cost');
+  if (call.tokens) cost.append(drawMeter(call, most), element('span', '', `${brief(inputOf(call.tokens))} in, ${brief(call.tokens.out)} out`), element('br'), element('span', 'soft', money(call.dollars)));
+  const name = click('name', () => select({ call, isCall: true }, name), element('b', '', `Call ${call.number}`), element('small', '', call.model.replace(/^claude-/, '')));
+  const to = element('div', 'to', '→');
+  row.append(name, sent, to, said, cost);
+  call.elements = { row, name, answer: [to, said, cost] };
+  return row;
+}
+
+function drawLane(lane, most, path = new Set()) {
+  if (path.has(lane)) return [];
+  const below = new Set([...path, lane]);
+  return lane.calls.flatMap(call => {
+    const drawn = [];
+    const band = (text, look = '') => { call.band = element('div', `band ${look}`, text); drawn.push(call.band); };
+    if (call.kind === 'summary') band(`The conversation was replaced by a summary${call.context && call.before.context ? `: ${number(call.before.context)} → ${number(call.context)} tokens` : ''}`);
+    if (call.kind === 'changed') band('An old message was changed here. Everything after it is new for the cache.', 'changed');
+    if (call.kind === 'back') band('Back to an earlier point of the conversation');
+    drawn.push(drawCall(call, most));
+    if (call.answer.some(block => block.type === 'compaction')) drawn.push(call.after = element('div', 'band', 'The server wrote a summary. It replaces everything before it.'));
+    for (const child of trace.lanes.filter(one => one.parent?.from === call)) {
+      const total = totalOf(child.calls);
+      const fold = click('', () => { closed.has(child) ? closed.delete(child) : closed.add(child); show(); }, 'Hide');
+      const body = element('div', '', ...drawLane(child, most, below));
+      child.head = element('div', 'head', element('b', '', child.name), element('span', '', child.about), element('span', 'soft', `${count(child.calls.length, 'call')}, ${brief(inputOf(total.tokens) + total.tokens.out)} tokens, ${money(total.dollars)}${child.report ? ', worked in the background' : ''}`), fold);
+      child.fold = { button: fold, body };
+      child.element = element('div', 'group', child.head, body);
+      drawn.push(child.element);
+    }
+    return drawn;
+  });
+}
+
+function drawFlow() {
+  const most = Math.max(1, ...trace.calls.map(call => (call.tokens ? inputOf(call.tokens) + call.tokens.out : 0)));
+  const titles = element('div', 'row titles', element('span', '', ''), element('span', '', 'Sent to the model. Thin bars are what it already knows from before'), element('span'), element('span', '', 'What the model answered'), element('span', '', 'Tokens of this call'));
+  const key = (look, text) => [element('i', `key ${look}`), text];
+  const legend = element('p', 'soft', 'Tokens:', ...key('read', 'from the cache, cheap'), ...key('write', 'new, saved in the cache'), ...key('full', 'full price'), ...key('out', 'written by the model'));
+  legend.style.fontSize = '13px';
+  const chats = trace.lanes.filter(lane => !lane.parent).map(lane => {
+    const isOnly = trace.lanes.filter(one => !one.parent).length === 1;
+    return element('div', 'chat', element('div', 'head', element('b', '', isOnly ? 'Task' : lane.name), element('span', '', lane.about)), ...drawLane(lane, most));
+  });
+  const picture = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  picture.id = 'arrows';
+  picture.setAttribute('aria-hidden', 'true');
+  byId('flow').replaceChildren(picture, legend, titles, ...chats);
+
+  // An arrow goes from the wish to its result. With a helper, it goes through the calls of the helper.
+  arrows = [];
+  const results = new Map();
+  for (const call of trace.calls) for (const part of call.sent) if (part.element && part.value.type === 'tool_result') results.set(part.value.tool_use_id, part);
+  for (const call of trace.calls) for (const part of call.said) {
+    if (part.value.type !== 'tool_use') continue;
+    const result = results.get(part.value.id), groups = trace.lanes.filter(lane => lane.parent?.from === call);
+    const child = trace.toolCalls.get(part.value.id)?.child;
+    const back = result && { to: result.element, line: result.call.elements.row, look: result.look, step: { call: result.call, isAnswer: false } };
+    if (child?.report) { // It ran in the background: the tool answered at once, and the report came later.
+      arrows.push({ from: part.element, intoGroup: child, line: groups[0].element, look: 'agent', step: { call: child.calls[0], isAnswer: false } });
+      if (back) arrows.push({ ...back, from: part.element, around: groups[0].element });
+      if (child.report.element) arrows.push({ outOf: child, isReport: true, to: child.report.element, line: child.report.call.elements.row, look: 'agent', step: { call: child.report.call, isAnswer: false } });
+    } else if (child) {
+      arrows.push({ from: part.element, intoGroup: child, line: groups[0].element, look: 'agent', step: { call: child.calls[0], isAnswer: false } });
+      if (back) arrows.push({ ...back, outOf: child });
+    } else if (back) arrows.push({ ...back, from: part.element, around: groups[0]?.element });
+  }
+  const into = new Map();
+  for (const arrow of arrows) { arrow.lane = into.get(arrow.line) ?? 0; into.set(arrow.line, arrow.lane + 1); }
+  // The first arrow into a row runs highest, so arrows next to each other do not cross.
+  for (const arrow of arrows) arrow.height = arrow.intoGroup ? arrow.lane : into.get(arrow.line) - 1 - arrow.lane;
+  for (const lane of trace.lanes) if (lane.element) lane.element.style.marginTop = `${26 + 6 * Math.min(into.get(lane.element) ?? 0, 6)}px`;
+  for (const call of trace.calls) call.elements.row.style.marginTop = `${18 + 6 * Math.min(into.get(call.elements.row) ?? 0, 6)}px`;
+}
+
+const stepIndex = ({ call, isAnswer }) => call.step + (isAnswer ? 1 : 0);
+
+function drawArrows() {
+  const picture = byId('arrows');
+  if (!picture) return;
+  const zero = byId('flow').getBoundingClientRect();
+  const make = (tag, values) => { const made = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [key, value] of Object.entries(values)) made.setAttribute(key, value); return made; };
+  picture.replaceChildren(...arrows.flatMap(arrow => {
+    const step = stepIndex(arrow.step);
+    if (!isAll && step > now) return [];
+    const box = one => { const { left, right, top, bottom } = one.getBoundingClientRect(); return { left: left - zero.left, right: right - zero.left, top: top - zero.top, bottom: bottom - zero.top }; };
+    const isVisible = one => one.offsetParent !== null;
+    if (!isVisible(arrow.line)) return [];
+    const beside = 9 + 6 * (arrow.lane % 5) + (arrow.isReport ? 14 : 0), gap = box(arrow.line).top - 10 - 6 * (arrow.height % 6);
+    let path;
+    if (arrow.outOf) { // Leaves the helper on the right, so no line runs through another helper.
+      const last = arrow.outOf.calls.at(-1).elements.row, group = box(arrow.outOf.element);
+      const y = isVisible(last) ? (box(last).top + box(last).bottom) / 2 : (group.top + group.bottom) / 2;
+      path = `M${group.right} ${y}H${group.right + beside}V${gap}`;
+    } else {
+      if (!isVisible(arrow.from)) return [];
+      const from = box(arrow.from), x = from.left + Math.min((from.right - from.left) / 2, 60);
+      path = `M${x} ${from.bottom}`;
+      if (arrow.around) path += `V${box(arrow.around).top - 14}H${box(arrow.around).right + beside}`;
+      path += `V${gap}`;
+    }
+    let end; // where the head points to
+    if (arrow.intoGroup) {
+      const group = box(arrow.intoGroup.element);
+      end = [group.left - 1, group.top + 22, 'right'];
+      path += `H${group.left - beside - 7}V${end[1]}H${end[0] - 6}`;
+    } else {
+      const to = box(arrow.to), parts = box(arrow.to.parentElement);
+      if (to.top - parts.top < 30) { end = [to.left + Math.min((to.right - to.left) / 2, 40), to.top - 1, 'down']; path += `H${end[0]}V${end[1] - 6}`; }
+      else { end = [parts.left, (to.top + to.bottom) / 2, 'right']; path += `H${end[0] - 7}V${end[1]}H${end[0] - 5}`; }
+    }
+    const [x, y, way] = end;
+    const group = make('g', { class: `${arrow.look} ${moving && step === now ? 'fresh' : ''}` });
+    group.append(make('path', { d: path, pathLength: 1 }), make('path', { class: 'head', d: way === 'down' ? `M${x - 5} ${y - 8}H${x + 5}L${x} ${y}Z` : `M${x - 8} ${y - 5}V${y + 5}L${x} ${y}Z` }));
+    return [group];
+  }));
+}
+
+/** Shows the picture as it was at the step "now", or all of it. */
+function show(scroll = false) {
+  const step = steps[now];
+  const visible = (call, isAnswer) => isAll || stepIndex({ call, isAnswer }) <= now;
+  for (const call of trace.calls) {
+    const { row, answer } = call.elements;
+    const isFresh = !isAll && step.call === call;
+    row.hidden = !visible(call, false);
+    if (call.band) call.band.hidden = row.hidden;
+    if (call.after) call.after.hidden = !visible(call, true);
+    for (const one of answer) one.style.visibility = visible(call, true) ? '' : 'hidden';
+    for (const part of call.sent) part.element?.classList.toggle('now-in', isFresh && !step.isAnswer);
+    for (const part of call.said) part.element.classList.toggle('now-in', isFresh && step.isAnswer);
+  }
+  for (const lane of trace.lanes) if (lane.element) {
+    lane.element.hidden = !visible(lane.calls[0], false);
+    const isClosed = closed.has(lane) && (isAll || step.call.lane !== lane);
+    lane.fold.body.hidden = isClosed;
+    lane.fold.button.textContent = isClosed ? 'Show its calls' : 'Hide its calls';
+  }
+  byId('flow').classList.toggle('moving', moving);
+  byId('caption').textContent = isAll ? 'Everything is visible. Press Play to watch it from the start, or click a box to read it.' : sentence(step.call, step.isAnswer);
+  byId('place').textContent = isAll ? count(steps.length, 'step') : `Step ${now + 1} of ${steps.length}`;
+  byId('slider').max = steps.length;
+  byId('slider').value = isAll ? steps.length : now + 1;
+  byId('all').disabled = isAll;
+  byId('restart').disabled = byId('back').disabled = !isAll && now === 0;
+  byId('next').disabled = isAll || now === steps.length - 1;
+  drawArrows();
+  if (scroll && !isAll) {
+    const box = step.call.elements.row.getBoundingClientRect(), top = byId('bar').getBoundingClientRect().bottom;
+    if (box.top < top + 30 || box.bottom > innerHeight - 40) scrollBy({ top: box.top - Math.max(top + 60, innerHeight * 0.55), behavior: 'smooth' });
+  }
+}
+
+function go(index, withMove = true) {
+  isAll = false;
+  now = Math.max(0, Math.min(steps.length - 1, index));
+  moving = withMove;
+  clearTimeout(timer);
+  show(true);
+  select({ call: steps[now].call, isCall: true }, steps[now].call.elements.name);
+  if (!playing) return;
+  if (now === steps.length - 1) return pause();
+  timer = setTimeout(() => go(now + 1), 1300 + 28 * byId('caption').textContent.length);
+}
+function pause() { playing = false; clearTimeout(timer); byId('play').textContent = 'Play'; }
+function toggle() {
+  if (playing) return pause();
+  playing = true;
+  byId('play').textContent = 'Pause';
+  go(isAll || now === steps.length - 1 ? 0 : now + 1);
+}
+function showAll() { pause(); isAll = true; moving = false; show(); }
+
+// ---- 7. the details on the right ----
+
+function select(part, button) {
+  document.querySelectorAll('#flow [aria-current]').forEach(old => old.removeAttribute('aria-current'));
+  button?.setAttribute('aria-current', 'true');
+  if (part.isCall) drawCallDetail(part.call);
+  else drawPartDetail(part);
+  byId('detail').scrollTop = 0;
+}
+
+/** Goes to a call from somewhere else on the page. */
+function jump(call) {
+  pause();
+  openTab('view');
+  for (let lane = call.lane; lane; lane = lane.parent?.from.lane) closed.delete(lane);
+  if (!isAll && stepIndex({ call, isAnswer: true }) > now) isAll = true;
+  show();
+  select({ call, isCall: true }, call.elements.name);
+  call.elements.row.scrollIntoView({ block: 'center' });
+}
+
+function longText(text) {
+  const box = element('pre', '', text.slice(0, 20_000));
+  box.tabIndex = 0;
+  if (text.length <= 20_000) return [box];
+  const more = click('', () => { box.textContent = text; more.remove(); }, `Show all ${number(text.length)} characters`);
+  return [box, more];
+}
+
+function readable(value) {
+  if (value.type === 'text') return value.text;
+  if (value.type === 'thinking') return value.thinking || 'The API did not return the text of this thinking. It is still billed. To see a short version, send thinking: {"type": "adaptive", "display": "summarized"}.';
+  if (value.type === 'compaction') return value.content ?? 'No summary came back.';
+  if (value.type === 'tool_result') return plainText(value.content) || JSON.stringify(value.content, null, 2) || 'empty';
+  if (value.input) return Object.entries(value.input).map(([key, one]) => `${key}:\n${typeof one === 'string' ? one : JSON.stringify(one, null, 2)}`).join('\n\n') || 'No input';
+  if (Array.isArray(value) && value.every(one => one.name)) return value.map(tool => `${tool.name} (≈ ${number(size(tool) / 3.5)} tokens)\n${tool.description ?? tool.type ?? ''}`).join('\n\n');
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return plainText(value);
+  return JSON.stringify(value, null, 2);
+}
+
+function drawPartDetail(part, asJson = false) {
+  const { value, call } = part;
+  const later = part.isAnswer ? 0 : call.lane.calls.slice(call.lane.calls.indexOf(call) + 1).findIndex(one => one.kind === 'summary');
+  const nextCalls = call.lane.calls.slice(call.lane.calls.indexOf(call) + 1);
+  const again = later < 0 ? nextCalls.length : later;
+  const id = value.type === 'tool_use' ? value.id : value.tool_use_id;
+  const other = value.type === 'tool_use' ? trace.calls.flatMap(one => one.sent).find(one => one.element && one.value.tool_use_id === id)
+    : value.type === 'tool_result' ? trace.calls.flatMap(one => one.said).find(one => one.value.id === id) : undefined;
+  const tools = element('div', 'tools', click('', () => drawPartDetail(part, !asJson), asJson ? 'Show as text' : 'Show as JSON'), click('', () => select({ call, isCall: true }, call.elements.name), `About call ${call.number}`));
+  if (other) tools.append(click('', () => { jump(other.call); select(other, other.element); }, value.type === 'tool_use' ? 'Go to the result' : 'Go to the tool call'));
+  byId('detail').replaceChildren(element('h2', '', `${part.name}`),
+    element('p', 'soft', `${part.isAnswer ? 'Answer' : 'Request'} of call ${call.number}. About ${number(part.tokens)} tokens.${!part.isAnswer && !part.isOld && again ? ` It is sent again in ${count(again, 'later call')}.` : ''}`),
+    tools, ...longText(asJson ? JSON.stringify(value, null, 2) : readable(value)));
+}
+
+function table(titles, rows) {
+  const head = element('tr', '', ...titles.map(title => element('th', '', title)));
+  return element('table', '', element('thead', '', head), element('tbody', '', ...rows.map(row => element('tr', '', ...row.map(cell => element('td', '', cell))))));
+}
+
+function drawCallDetail(call) {
+  const { response, request, tokens } = call;
+  const usage = response?.usage;
+  const facts = [['Model', call.model], ['Stop reason', response?.stop_reason ?? 'unknown'], ['Messages', call.isThread ? `${number(request.messages.length)}, ${number(call.file.messages.length)} of them sent` : number(request.messages.length)], ['Tools', number(request.tools?.length ?? 0)], ['max_tokens', request.max_tokens ? number(request.max_tokens) : 'not set']];
+  if (request.output_config?.effort) facts.push(['Effort', request.output_config.effort]);
+  if (response?.streamed) facts.push(['Response', 'put together from a stream']);
+  if (response?.id) facts.push(['Id', response.id]);
+  facts.push(['File', call.source]);
+  const parts = [element('h2', '', `Call ${call.number}`), element('p', '', sentence(call, false)), element('p', '', sentence(call, true))];
+  if (tokens) {
+    const rows = [['From the cache', tokens.read], ['New, saved in the cache', tokens.write], ['Full price', tokens.full], ['Written by the model', tokens.out]].map(([name, amount]) => [name, number(amount)]);
+    if (usage.output_tokens_details?.thinking_tokens) rows.push(['  of it for thinking', number(usage.output_tokens_details.thinking_tokens)]);
+    rows.push(['Cost', money(call.dollars)]);
+    parts.push(element('h3', '', 'Tokens'), table(['', 'Tokens'], rows));
+    if (usage.iterations?.length > 1) parts.push(element('p', 'soft', `The server worked in ${usage.iterations.length} rounds (${usage.iterations.map(one => one.type).join(', ')}). All are counted.`));
+    if (call.isThread) parts.push(element('p', 'soft', 'This request belongs to a message thread. The file has only the new messages, but the model reads the whole conversation, and all of it is billed.'));
+  } else if (call.borrowed) parts.push(element('p', 'soft', 'The response file is missing. The answer comes from the next request, so there are no token numbers.'));
+  const biggest = [...call.sent].sort((a, b) => b.tokens - a.tokens).slice(0, 12);
+  if (biggest.length) parts.push(element('h3', '', 'What filled this request, biggest first'), table(['Part', '≈ tokens'], biggest.map(part => [click('link', () => select(part, part.element), `${part.name}: ${short(part.about, 40)}`), number(part.tokens)])));
+  parts.push(element('h3', '', 'About this call'), table(['', ''], facts));
+  const tools = element('div', 'tools', click('', () => json(call.file), 'Request as JSON'), response && click('', () => json(response), 'Response as JSON'));
+  const json = value => { byId('detail').querySelectorAll('.raw').forEach(old => old.remove()); byId('detail').append(element('div', 'raw', ...longText(JSON.stringify(value, null, 2)))); byId('detail').querySelector('.raw').scrollIntoView({ block: 'nearest' }); };
+  byId('detail').replaceChildren(...parts, tools);
+}
+
+// ---- 8. numbers ----
+
+function totalOf(calls) {
+  const known = calls.filter(call => call.tokens);
+  return { tokens: add(known.map(call => call.tokens)), dollars: known.some(call => call.dollars === undefined) ? undefined : known.reduce((sum, call) => sum + call.dollars, 0) };
+}
+
+function drawTotals() {
+  const { tokens, dollars: cost } = totalOf(trace.calls);
+  const input = inputOf(tokens), helpers = trace.lanes.filter(lane => lane.parent).length;
+  const item = (value, text) => element('span', '', element('b', '', value), text);
+  byId('totals').replaceChildren(item(number(trace.calls.length), trace.calls.length === 1 ? 'call to the model' : 'calls to the model'), item(number([...trace.toolCalls.values()].filter(one => one.from).length), [...trace.toolCalls.values()].filter(one => one.from).length === 1 ? 'tool call' : 'tool calls'),
+    ...(helpers ? [item(number(helpers), helpers === 1 ? 'agent started' : 'agents started')] : []),
+    item(brief(input), `tokens in, ${input ? Math.round((100 * tokens.read) / input) : 0}% from the cache`), item(brief(tokens.out), 'tokens out'), item(money(cost), cost === undefined ? 'for one of the models. Set it under Tokens' : 'in total'));
+  const hints = findHints(trace);
+  byId('hints').replaceChildren(...hints.slice(0, 6).map(({ call, text, isTip }) => element('li', isTip ? 'tip' : '', click('link', () => jump(call), text))));
+  if (hints.length > 6) byId('hints').append(element('li', 'tip', `And ${hints.length - 6} more.`));
+}
+
+function drawNumbers() {
+  const section = (title, text, ...content) => element('section', '', element('h2', '', title), element('p', 'soft', text), ...content);
+  const row = (name, calls) => { const { tokens, dollars: cost } = totalOf(calls); return [name, number(calls.length), number(tokens.read), number(tokens.write), number(tokens.full), number(tokens.out), money(cost)]; };
+  const titles = first => [first, 'Calls', 'From cache', 'Saved to cache', 'Full price', 'Out', 'Cost'];
+  const models = [...new Set(trace.calls.map(call => call.model))];
+
+  // How much each tool brought in, and how much that became, because every later call sends it again.
+  const tools = new Map();
+  for (const call of trace.calls) for (const part of call.sent) {
+    if (part.value.type !== 'tool_result') continue;
+    const asked = trace.toolCalls.get(part.value.tool_use_id);
+    const name = asked?.block.name ?? 'unknown tool';
+    const one = tools.get(name) ?? { ids: new Set(), errors: 0, once: 0, all: 0 };
+    if (!one.ids.has(part.value.tool_use_id)) { one.ids.add(part.value.tool_use_id); one.once += part.tokens; one.errors += part.value.is_error ? 1 : 0; }
+    one.all += part.tokens;
+    tools.set(name, one);
+  }
+  const big = trace.calls.flatMap(call => call.sent.filter(part => !part.isOld && part.value.type)).map(part => {
+    const rest = part.call.lane.calls.slice(part.call.lane.calls.indexOf(part.call));
+    const end = rest.findIndex((call, index) => index > 0 && call.kind === 'summary');
+    return { part, times: end < 0 ? rest.length : end };
+  }).sort((a, b) => b.part.tokens * b.times - a.part.tokens * a.times).slice(0, 10);
+
+  const priceRows = models.map(model => {
+    const price = ownPrices[model] ?? PRICES[priceName(model)];
+    return [model, ...[0, 1, 2, 3, 4].map(index => {
+      const field = element('input');
+      field.type = 'number'; field.min = 0; field.step = 'any'; field.value = price?.[index] ?? '';
+      field.setAttribute('aria-label', `${model}, ${['input', 'saved for 5 minutes', 'saved for 1 hour', 'from the cache', 'output'][index]}`);
+      field.onchange = () => {
+        const values = [...field.closest('tr').querySelectorAll('input')].map(one => (one.value === '' ? undefined : Number(one.value)));
+        if (values[0] === undefined || values[4] === undefined) return;
+        // The usual relation to the input price, for fields that are empty.
+        ownPrices[model] = [1, 1.25, 2, 0.1, 5].map((times, at) => values[at] ?? values[0] * times);
+        try { localStorage.setItem('agent-viewer-prices', JSON.stringify(ownPrices)); } catch { /* Then only until the page closes. */ }
+        build();
+      };
+      return field;
+    })];
+  });
+  const reset = click('', () => { ownPrices = {}; try { localStorage.removeItem('agent-viewer-prices'); } catch { /* Nothing was saved. */ } build(); }, 'Use the list prices again');
+  byId('numbers').replaceChildren(
+    section('Who used the tokens', 'These numbers come from "usage" in the responses, so they are exact.', table(titles('Agent'), [...trace.lanes.map(lane => row(`${lane.name}: ${lane.about}`, lane.calls)), row('Together', trace.calls)])),
+    ...(models.length > 1 ? [section('Which model', '', table(titles('Model'), models.map(model => row(model, trace.calls.filter(call => call.model === model)))))] : []),
+    section('What the tools brought in', 'Estimated from the length of the results. Every later call reads an old result again, so a long one counts many times. Most of that is usually cheap, because it comes from the cache.',
+      table(['Tool', 'Calls', 'Errors', '≈ tokens once', '≈ tokens in all calls'], [...tools].sort((a, b) => b[1].all - a[1].all).map(([name, one]) => [name, number(one.ids.size), number(one.errors), number(one.once), number(one.all)]))),
+    section('The biggest parts', 'Estimated too. The last column is the size times the number of calls that read it.',
+      table(['Part', '≈ tokens', 'Read', '≈ together'], big.map(({ part, times }) => [click('link', () => { jump(part.call); select(part, part.element); }, `Call ${part.call.number}, ${part.name}: ${part.about}`), number(part.tokens), count(times, 'time'), number(part.tokens * times)]))),
+    section('Prices', 'Dollars per million tokens, from the Claude price list of December 28, 2026. Change them if your company pays something else. Your own prices are used exactly as they stand here.',
+      table(['Model', 'Input', 'Saved, 5 min', 'Saved, 1 h', 'From cache', 'Output'], priceRows), ...(Object.keys(ownPrices).length ? [reset] : [])));
+}
+
+// ---- 9. an example, made up ----
+
+function makeExample() {
+  const java = (name, lines) => `package shop;\n\n/** ${name} of the shop. */\nclass ${name} {\n${Array.from({ length: lines }, (_, i) => `    static int step${i + 1}(int cents) { return cents + ${i * 7 % 13}; }`).join('\n')}\n}\n`;
+  const tool = (name, about, ...fields) => ({ name, description: `${about} `.repeat(4).trim(), input_schema: { type: 'object', properties: Object.fromEntries(fields.map(field => [field, { type: 'string', description: `The ${field} for this call` }])), required: fields } });
+  const tools = [tool('Read', 'Reads one text file and returns it with line numbers.', 'path'), tool('Grep', 'Searches inside files and returns the matching lines.', 'pattern'), tool('Edit', 'Replaces a text in a file. The old text must appear exactly once.', 'path', 'oldText', 'newText'), tool('Bash', 'Runs a command and returns its output and exit code.', 'command'), tool('Agent', 'Starts a helper that searches the project on its own and returns one answer.', 'title', 'task')];
+  const rules = time => `You are a coding assistant inside one project folder. The time is ${time}. ${'Look before you answer. Make the smallest change that solves the problem. Run the tests afterwards. '.repeat(8)}`;
+  const sources = [], last = new Map();
+  const tokens = value => Math.ceil(size(value) / 3.6);
+  let id = 0;
+  const save = (request, content, stop, stream) => {
+    const n = String(sources.length / 2 + 1).padStart(2, '0');
+    const all = [request.tools, request.system, ...request.messages], old = last.get(request.model) ?? [];
+    let same = 0;
+    while (same < old.length && JSON.stringify(old[same]) === JSON.stringify(all[same])) same++;
+    last.set(request.model, all);
+    const sum = parts => parts.reduce((total, part) => total + tokens(part), 0);
+    const out = sum(content) + 60;
+    const usage = { input_tokens: 4, cache_creation_input_tokens: sum(all.slice(same)), cache_read_input_tokens: sum(all.slice(0, same)), output_tokens: out, output_tokens_details: { thinking_tokens: content[0].type === 'thinking' ? 60 : 0 } };
+    const message = { id: `msg_example_${n}`, type: 'message', role: 'assistant', model: request.model, content, stop_reason: stop, stop_sequence: null, usage };
+    const events = [{ type: 'message_start', message: { ...message, content: [], stop_reason: null, usage: { ...usage, output_tokens: 1 } } }, ...content.flatMap((block, index) => {
+      const start = block.type === 'tool_use' ? { ...block, input: {} } : { ...block, [block.type]: '' };
+      const text = block.type === 'tool_use' ? JSON.stringify(block.input) : block[block.type];
+      const delta = piece => (block.type === 'tool_use' ? { type: 'input_json_delta', partial_json: piece } : { type: `${block.type}_delta`, [block.type]: piece });
+      return [{ type: 'content_block_start', index, content_block: start }, ...(text.match(/[^]{1,9}/g) ?? []).map(piece => ({ type: 'content_block_delta', index, delta: delta(piece) })), { type: 'content_block_stop', index }];
+    }), { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: out } }, { type: 'message_stop' }];
+    sources.push({ name: `request-${n}.json`, time: 0, text: JSON.stringify(request) }, { name: `response-${n}.json`, time: 0, text: JSON.stringify(stream ? events : message) });
+  };
+  const thinks = text => ({ type: 'thinking', thinking: text, signature: 'made-up' });
+  const says = text => ({ type: 'text', text });
+  const uses = (name, input) => ({ type: 'tool_use', id: `toolu_example_${++id}`, name, input });
+  const gives = (call, content, isError = false) => ({ type: 'tool_result', tool_use_id: call.id, content, ...(isError ? { is_error: true } : {}) });
+  const agent = (model, tools, system, task) => {
+    let messages = [{ role: 'user', content: task }];
+    return {
+      ask: (content, stop = 'tool_use', stream = false, rule = system) => { save({ model, max_tokens: 16000, system: rule, tools, messages: [...messages] }, content, stop, stream); messages.push({ role: 'assistant', content }); },
+      tell: (...content) => messages.push({ role: 'user', content }), restart: text => { messages = [{ role: 'user', content: text }]; },
+    };
+  };
+  const task = 'Fix the failing test. Orders of 10 or more pieces should get the discount.';
+  const main = agent('claude-opus-5-6', tools, rules('9:14'), task);
+  const test = uses('Bash', { command: 'bash test.sh' });
+  main.ask([thinks('First I want to see which test fails.'), test]);
+  main.tell(gives(test, 'FAILED: 10 pieces get the discount. Expected 900 but was 1000\n[Exit code 1]', true));
+  const [one, two] = [uses('Read', { path: 'Price.java' }), uses('Read', { path: 'PriceTest.java' })];
+  main.ask([thinks('I need the code and the test.'), one, two], 'tool_use', true);
+  main.tell(gives(one, java('Price', 95)), gives(two, java('PriceTest', 60)));
+  const helperTask = 'Find every place in the project that calculates a discount. Name each one as path:line, and say whether it uses > or >=.';
+  const helper = uses('Agent', { title: 'Find all discounts', task: helperTask });
+  main.ask([thinks('Other places could have the same mistake. A helper can search.'), helper], 'tool_use', true);
+  const sub = agent('claude-haiku-5-5', tools.slice(0, 2), 'You search a project and return one short answer. You cannot change files.', helperTask);
+  const [grep, grep2] = [uses('Grep', { pattern: 'BULK_QUANTITY' }), uses('Grep', { pattern: 'discount' })];
+  sub.ask([grep, grep2], 'tool_use', true);
+  sub.tell(gives(grep, 'Price.java:9: if (quantity > BULK_QUANTITY) {\nCart.java:40: if (sum > BULK_QUANTITY) {'), gives(grep2, 'Cart.java:38: // the discount for big orders'));
+  const cart = uses('Read', { path: 'Cart.java' });
+  sub.ask([cart]);
+  sub.tell(gives(cart, java('Cart', 130)));
+  const found = 'Two places: Price.java:9 uses >, and Cart.java:40 uses > too, but there it compares a sum and not a quantity.';
+  sub.ask([says(found)], 'end_turn');
+  main.tell(gives(helper, found));
+  const edit = uses('Edit', { path: 'Price.java', oldText: '> BULK', newText: '>= BULK' });
+  main.ask([edit]);
+  main.tell(gives(edit, 'oldText appears 2 times. Add more of the text around it.', true));
+  const edit2 = uses('Edit', { path: 'Price.java', oldText: 'quantity > BULK_QUANTITY', newText: 'quantity >= BULK_QUANTITY' });
+  main.ask([thinks('I add the variable to make it unique.'), edit2], 'tool_use', false, rules('9:15'));
+  main.tell(gives(edit2, 'Changed Price.java.'), says('This conversation is getting too long. Write a summary now. It will replace everything above.'));
+  const summary = 'Goal: make the failing test pass. Changed: Price.java:9 now uses >= instead of >. Learned: Cart.java:40 compares a sum, so it stays as it is. Next step: run bash test.sh again.';
+  main.ask([says(summary)], 'end_turn', false, rules('9:15'));
+  main.restart(`This is the summary of the conversation so far:\n${summary}\n\nThe request, word for word:\n${task}`);
+  const again = uses('Bash', { command: 'bash test.sh' });
+  main.ask([again], 'tool_use', false, rules('9:15'));
+  main.tell(gives(again, 'All tests passed'));
+  main.ask([says('Fixed. In Price.java:9 the discount started at 11 pieces instead of 10. All tests pass now.')], 'end_turn', true, rules('9:15'));
+  return sources;
+}
+
+// ---- 10. opening files ----
+
+let sources = [], isExample = false;
+
+
+/** An agent in the background: its tool call got a result before the agent was done. Its last words come in a later message. */
+function findReports() {
+  for (const lane of trace.lanes) {
+    const last = lane.calls.at(-1), from = lane.parent?.from;
+    if (!from) continue;
+    const later = from.lane.calls.slice(from.lane.calls.indexOf(from) + 1);
+    const early = later.find(call => call.sent.some(part => part.value.tool_use_id === lane.parent.id));
+    if (!early || trace.calls.indexOf(early) > trace.calls.indexOf(last)) continue;
+    const words = last.answer.flatMap(block => (block.type === 'text' ? [block.text] : block.type === 'tool_use' ? strings(block.input) : [])).map(squeeze).filter(text => text.length >= 20).map(text => text.slice(0, 80));
+    for (const call of later) {
+      const part = call.sent.find(one => !one.isOld && one.value.type === 'text' && words.some(text => squeeze(one.value.text).includes(text)));
+      if (!part) continue;
+      Object.assign(part, { look: 'agent', name: 'Agent report' });
+      lane.report = part;
+      break;
+    }
+  }
+}
+
+function build() {
+  pause();
+  const { calls, left } = pair(sources);
+  trace = { ...understand(calls), left };
+  for (const call of trace.calls) { call.sent = partsOf(call, trace.toolCalls); call.said = answerParts(call, trace.toolCalls); }
+  findReports();
+  closed.clear();
+  const has = trace.calls.length > 0;
+  byId('start').hidden = has;
+  byId('loaded').hidden = byId('clear').hidden = !has;
+  if (!has) return;
+  isAll = true;
+  moving = false;
+  now = 0;
+  drawTotals();
+  drawFlow();
+  drawNumbers();
+  // The order on the page is also the order of the steps, so a helper plays right after its start.
+  steps = [];
+  const follow = lane => lane.calls.forEach(call => {
+    call.step = steps.length;
+    steps.push({ call, isAnswer: false }, { call, isAnswer: true });
+    trace.lanes.filter(one => one.parent?.from === call).forEach(follow);
+  });
+  trace.lanes.filter(lane => !lane.parent).forEach(follow);
+  show();
+  select({ call: trace.calls[0], isCall: true }, trace.calls[0].elements.name);
+}
+
+function tell(text) { byId('message').textContent = text; byId('message').hidden = !text; }
+
+function load(added, asExample = false) {
+  tell('');
+  const useless = added.filter(source => !itemsOf(source).length);
+  const good = added.filter(source => !useless.includes(source));
+  if (useless.length) tell(`No request or response found in ${useless.slice(0, 5).map(source => source.name).join(', ')}${useless.length > 5 ? ` and ${useless.length - 5} more` : ''}. A request needs "messages" and "model". A response needs "type": "message".`);
+  if (!good.length) return;
+  // Request and response can come one after the other. The same file again replaces the old one.
+  const names = new Set(good.map(source => source.name));
+  sources = asExample || isExample ? good : [...sources.filter(source => !names.has(source.name)), ...good];
+  isExample = asExample;
+  build();
+  scrollTo(0, 0);
+}
+
+const readFile = async (file, path) => ({ name: path ?? (file.webkitRelativePath || file.name), time: file.lastModified, text: await file.text() });
+async function readEntry(entry) {
+  if (entry.isFile) return /\.(json|jsonl|ndjson|txt|sse|log)$/i.test(entry.name) ? [await readFile(await new Promise((done, fail) => entry.file(done, fail)), entry.fullPath.slice(1))] : [];
+  const reader = entry.createReader(), all = [];
+  for (;;) {
+    const some = await new Promise((done, fail) => reader.readEntries(done, fail)); // At most 100 at a time.
+    if (!some.length) break;
+    all.push(...some);
+  }
+  return (await Promise.all(all.map(readEntry))).flat();
+}
+const loadLater = promise => promise.then(files => load(files)).catch(error => tell(`This could not be opened: ${error.message}`));
+
+const choose = () => byId('files').click();
+const example = () => load(makeExample(), true);
+let pastes = 0;
+const loadText = text => load([{ name: `pasted ${++pastes}`, time: Date.now(), text }]);
+byId('open').onclick = byId('open2').onclick = choose;
+byId('example').onclick = byId('example2').onclick = example;
+byId('files').onchange = event => { const files = [...event.target.files]; event.target.value = ''; loadLater(Promise.all(files.map(file => readFile(file)))); };
+byId('clear').onclick = () => { sources = []; tell(''); build(); };
+byId('paste').onclick = () => { byId('pasted').value = ''; byId('paste-box').showModal(); };
+byId('paste-no').onclick = () => byId('paste-box').close();
+byId('paste-ok').onclick = () => { byId('paste-box').close(); loadText(byId('pasted').value); };
+addEventListener('dragover', event => { event.preventDefault(); document.body.classList.add('dropping'); });
+addEventListener('dragleave', event => { if (!event.relatedTarget) document.body.classList.remove('dropping'); });
+addEventListener('drop', event => {
+  event.preventDefault();
+  document.body.classList.remove('dropping');
+  const entries = [...event.dataTransfer.items].map(item => item.webkitGetAsEntry?.()).filter(Boolean);
+  if (entries.length) loadLater(Promise.all(entries.map(readEntry)).then(files => files.flat()));
+});
+
+function openTab(name) {
+  for (const tab of byId('tabs').children) tab.setAttribute('aria-pressed', String(tab.dataset.tab === name));
+  byId('view').hidden = name !== 'view';
+  byId('numbers').hidden = name !== 'numbers';
+  byId('player').hidden = name !== 'view';
+  if (name === 'view') drawArrows(); else pause();
+}
+for (const tab of byId('tabs').children) tab.onclick = () => openTab(tab.dataset.tab);
+byId('play').onclick = toggle;
+byId('next').onclick = () => { pause(); go(now + 1); };
+byId('back').onclick = () => { pause(); go(isAll ? steps.length - 1 : now - 1, false); };
+byId('restart').onclick = () => go(0);
+byId('all').onclick = showAll;
+byId('slider').oninput = event => { pause(); go(event.target.value - 1, false); };
+addEventListener('keydown', event => {
+  if (event.ctrlKey || event.altKey || event.metaKey || /INPUT|TEXTAREA/.test(event.target.tagName) || byId('loaded').hidden || byId('view').hidden || byId('paste-box').open) return;
+  if (event.key === 'ArrowRight') { if (!byId('next').disabled) byId('next').click(); }
+  else if (event.key === 'ArrowLeft') { if (!byId('back').disabled) byId('back').click(); }
+  else if (event.key === ' ' && event.target.tagName !== 'BUTTON') toggle();
+  else return;
+  event.preventDefault();
+});
+new ResizeObserver(drawArrows).observe(byId('flow'));
+// This file also works alone, and then there are no lessons to go back to.
+byId('home').hidden = location.protocol === 'file:' || !/\/agent-viewer\/(index\.html)?$/.test(location.pathname);
+if (location.hash === '#example') example();
+</script>
+</body>
+</html>

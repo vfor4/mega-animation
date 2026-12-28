@@ -3,7 +3,7 @@
 Short animated lessons about system design. Each one shows a real problem, like a payment that
 fails halfway, and lets you play it, stop it, and choose what goes wrong.
 
-There are 25 lessons in six topics, and a builder for making your own animations.
+There are 25 lessons in six topics, a builder for making your own animations, and a viewer that shows what an AI agent did.
 
 ## Start
 
@@ -22,6 +22,7 @@ Then open the address that it prints, usually http://localhost:5173.
 | `npm run check` | Checks the types |
 | `npm run build` | Checks the types and builds the site into `dist/` |
 | `npm run preview` | Shows the built site |
+| `node tools/viewer.mjs` | Checks the agent viewer in Chrome |
 | `npm run look` | Checks the whole site in Chrome. `npm run look -- cache` checks one lesson and makes a picture of it |
 
 The result in `dist/` is a static site without a backend. You can put it in any folder of any static host.
@@ -49,6 +50,15 @@ Open `#/build`. You put shapes on a board, give them moves, and say when each mo
 Every lesson has ready-made groups to start from. Your animations are saved in your browser, and "Copy as text" lets
 you keep one or give it to somebody else. `#/parts` shows every part that you can use.
 
+## See what your AI agent did
+
+Open the viewer from the home page, or `agent-viewer/index.html`. Give it the request and response files of the
+[Messages API](https://platform.claude.com/docs/en/api/overview), all files of one run together. It draws every call, tool, agent
+and summary, and counts tokens and dollars. A response can be one message or a list of stream events.
+Names such as `request-001.json` and `response-001.json` work best.
+
+Your files stay on your computer. The page cannot send anything. `public/agent-viewer/index.html` is one file and also works alone.
+
 ## How it works
 
 Vite and TypeScript, without a UI framework. The drawings are SVG.
@@ -63,6 +73,7 @@ src/
   draw/        the drawing kit: boxes, labels, arrows, timelines
   lessons/     one folder per lesson, and topics.ts with their order
   build/       the page for building your own animation
+public/        the agent viewer, one file that the build copies
 tools/         the checks in Chrome
 ```
 

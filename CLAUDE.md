@@ -13,6 +13,7 @@ Vite + TypeScript, no UI framework, SVG drawings.
 | Colours | `src/page/themes.css`, nowhere else |
 | Boxes, labels, arrows, timelines | `src/draw/` |
 | The builder | `src/build/` |
+| The agent viewer: shows requests and responses of the Claude API as a picture | `public/agent-viewer/index.html`, one file that also works alone. It has its own colours. The home page links to it |
 
 `src/lessons/` and `src/build/` have their own `CLAUDE.md`.
 `BRIEF.md` has the owner's decisions, the agreed differences from the designs and the open reviews.
@@ -32,6 +33,7 @@ Search in `src/build/page.ts` and `src/build/groups.ts` first, and read only the
 | `npm run look -- cache saga` | only these lessons, and one picture per lesson with all its steps. `--wide` and `--light` change the picture |
 | `npm run keep`, then `npm run same` | before and after a change: which drawings and texts are different now. About 10 s each |
 | `npm run look:builder` | uses the builder like a reader. A little over a minute. `-- phone` runs one part |
+| `node tools/viewer.mjs` | uses the agent viewer like a reader, alone and from the home page. About 10 s |
 
 They print only what fails. `--all` prints everything. They start their own server, so the owner's one
 (often on port 5173) is not needed. Never stop the owner's server. Pictures go to `.look/`.

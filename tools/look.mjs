@@ -88,6 +88,7 @@ async function navigation(t, w) {
   const small = await t.js(tooSmall);
   ok(at('home buttons are big enough'), !small.length, small);
   ok(at('the builder is above the lessons'), await t.js(`document.querySelector('#home a[href="#/build"]').getBoundingClientRect().top < document.querySelector('#find').getBoundingClientRect().top`));
+  ok(at('the agent viewer is between the builder and the lessons'), await t.js(`(() => { const top = (q) => document.querySelector(q).getBoundingClientRect().top; return top('#home a[href="#/build"]') < top('#home a[href^="agent-viewer/"]') && top('#home a[href^="agent-viewer/"]') < top('#find'); })()`));
   await find('zzz');
   ok(at('says when nothing is found'), await t.js(`document.querySelector('.nothing').offsetHeight > 0`));
   await find('kafka');

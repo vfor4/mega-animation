@@ -24,6 +24,13 @@
 #home .own .done { animation: own-done 4s infinite; }
 #home .own .done rect { fill: var(--safe); }
 #home .own .done path { fill: none; stroke: var(--on); stroke-width: 2.5; }
+/* The way to the agent viewer is quieter, so the builder stays the first thing to see. */
+#home .calls { margin-top: 14px; border: 1.5px solid var(--ink); padding: 18px 28px; background: none; color: var(--ink); }
+#home .calls h2 { font-size: 23px; }
+#home .calls .go { margin-top: 12px; background: var(--ink); color: var(--bg); }
+#home .calls svg { flex-basis: 260px; }
+#home .calls .box, #home .calls .edge { stroke: var(--ink); stroke-width: 2; }
+#home .calls .message { stroke: var(--ink); animation: none; }
 @keyframes own-go { 0%, 15% { transform: none; opacity: 1; } 50% { transform: translateX(202px); opacity: 1; } 52%, 100% { transform: translateX(202px); opacity: 0; } }
 @keyframes own-done { 0%, 50% { opacity: 0; } 52%, 92% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #home .own .message, #home .own .done { animation: none; } }
@@ -42,6 +49,8 @@
   #home .go { flex: 1; justify-content: center; text-align: center; }
   #home .own { padding: 20px; }
   #home .own h2 { font-size: 24px; }
+  #home .calls h2 { font-size: 22px; }
+  #home .own > div { flex: 1; }
   #home .own svg { display: none; }
   #home .own .go { display: flex; }
   #home ul { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 8px; }
